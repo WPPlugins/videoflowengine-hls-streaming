@@ -1,0 +1,394 @@
+(function () {
+    'use strict';
+    var cfg = window.VFHLS_UPLOAD || {};
+    var ajaxUrl = cfg.ajaxUrl;
+    var nonce = cfg.nonce;
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.vfhls-auto-dismiss').forEach(function (notice) {
+            setTimeout(function () {
+                notice.style.transition = 'opacity 0.4s ease';
+                notice.style.opacity = '0';
+                setTimeout(function () { notice.remove(); }, 400);
+            }, 5000);
+        });
+        try {
+            var url = new URL(window.location);
+            if (url.searchParams.has('uploaded') || url.searchParams.has('deleted')) {
+                url.searchParams.delete('uploaded');
+                url.searchParams.delete('deleted');
+                window.history.replaceState({}, '', url);
+            }
+        } catch (e) {}
+
+        var dropzone = document.getElementById('vfhls-dropzone');
+        var fileInput = document.getElementById('vfhls-file-input');
+        var fileName = document.getElementById('vfhls-file-name');
+        var submitRow = document.getElementById('vfhls-submit-row');
+        var browseBtn = document.getElementById('vfhls-browse-btn');
+        var uploadBtn = document.getElementById('vfhls-upload-btn');
+        var uploadStatus = document.getElementById('vfhls-upload-status');
+        if (!dropzone || !fileInput) return;
+
+        browseBtn.addEventListener('click', function () { fileInput.click(); });
+        dropzone.addEventListener('click', function (e) {
+            if (e.target === dropzone || e.target.tagName === 'P' || e.target.classList.contains('dashicons')) {
+                fileInput.click();
+            }
+        });
+        ['dragenter', 'dragover'].forEach(function (evt) {
+            dropzone.addEventListener(evt, function (e) { e.preventDefault(); dropzone.classList.add('dragover'); });
+        });
+        ['dragleave', 'drop'].forEach(function (evt) {
+            dropzone.addEventListener(evt, function (e) { e.preventDefault(); dropzone.classList.remove('dragover'); });
+        });
+        dropzone.addEventListener('drop', function (e) {
+            if (e.dataTransfer.files.length) {
+                fileInput.files = e.dataTransfer.files;
+                showFile(e.dataTransfer.files[0]);
+            }
+        });
+        fileInput.addEventListener('change', function () {
+            if (fileInput.files.length) showFile(fileInput.files[0]);
+        });
+
+        function showFile(file) {
+            fileName.textContent = file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB)';
+            fileName.style.display = 'block';
+            submitRow.style.display = 'block';
+            browseBtn.textContent = 'Change File';
+            document.getElementById('vfhls-file-error').style.display = 'none';
+            uploadStatus.style.display = 'none';
+        }
+
+        var currentPlan = {};
+
+        (function fetchPlan() {
+            var form = new FormData();
+            form.append('action', 'vfhls_get_plan_info');
+            form.append('nonce', nonce);
+            fetch(ajaxUrl, { method: 'POST', body: form })
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    if (!data || !data.success || !data.data) return;
+                    currentPlan = data.data;
+                    var d = data.data;
+                    var name = d.plan_name.charAt(0).toUpperCase() + d.plan_name.slice(1);
+                    var dur = Math.floor(d.max_duration_sec / 60);
+                    var storage = d.storage_mb >= 1024 ? (d.storage_mb / 1024) + ' GB' : d.storage_mb + ' MB';
+
+                    document.getElementById('vfhls-max-size').textContent = d.max_file_size_mb;
+                    var tip = document.getElementById('vfhls-tooltip-content');
+                    tip.textContent = '';
+                    var lines = [
+                        name + ' plan limits:',
+                        '\u2022 ' + dur + ' min duration',
+                        '\u2022 ' + d.max_videos + ' videos',
+                        '\u2022 ' + storage + ' storage'
+                    ];
+                    lines.forEach(function (line, i) {
+                        if (i > 0) tip.appendChild(document.createElement('br'));
+                        tip.appendChild(document.createTextNode(line));
+                    });
+                    tip.appendChild(document.createElement('br'));
+                    var note = document.createElement('span');
+                    note.style.cssText = 'color:#a0aec0;font-style:italic;';
+                    note.textContent = 'See Settings for plan details';
+                    tip.appendChild(note);
+                }).catch(function () {});
+        })();
+
+        function buildEl(tag, opts) {
+            var el = document.createElement(tag);
+            if (opts) {
+                if (opts.className) el.className = opts.className;
+                if (opts.text != null) el.textContent = opts.text;
+                if (opts.attrs) Object.keys(opts.attrs).forEach(function (k) { el.setAttribute(k, opts.attrs[k]); });
+                if (opts.style) el.style.cssText = opts.style;
+            }
+            return el;
+        }
+
+        var processingIds = [];
+        var pollRunning = false;
+
+        function addRowToTable(videoId, title) {
+            var emptyState = document.querySelector('.vfhls-empty-state');
+            if (emptyState) {
+                var table = buildEl('table', { className: 'vfhls-table' });
+                var thead = document.createElement('thead');
+                var headRow = document.createElement('tr');
+                ['ID','Title','Status','Progress','Shortcode','Actions'].forEach(function (label) {
+                    headRow.appendChild(buildEl('th', { text: label }));
+                });
+                thead.appendChild(headRow);
+                table.appendChild(thead);
+                table.appendChild(document.createElement('tbody'));
+                emptyState.replaceWith(table);
+            }
+            var tbody = document.querySelector('.vfhls-table tbody');
+            if (!tbody) return;
+
+            var row = buildEl('tr', { attrs: { 'data-video-id': videoId } });
+            row.appendChild(buildEl('td', { text: String(videoId) }));
+            row.appendChild(buildEl('td', { text: String(title) }));
+
+            var statusTd = document.createElement('td');
+            statusTd.appendChild(buildEl('span', {
+                className: 'vfhls-badge vfhls-badge-queued',
+                text: 'uploading',
+                attrs: { 'data-field': 'status' }
+            }));
+            row.appendChild(statusTd);
+
+            var progTd = buildEl('td', { className: 'vfhls-progress-cell' });
+            var barBg = buildEl('div', { className: 'vfhls-progress-bar-bg' });
+            barBg.appendChild(buildEl('div', {
+                className: 'vfhls-progress-bar-fill',
+                attrs: { 'data-field': 'bar' },
+                style: 'width:0%'
+            }));
+            progTd.appendChild(barBg);
+            progTd.appendChild(buildEl('div', {
+                className: 'vfhls-progress-text',
+                text: 'Uploading... 0%',
+                attrs: { 'data-field': 'pct' }
+            }));
+            row.appendChild(progTd);
+
+            var scTd = document.createElement('td');
+            var sc = buildEl('span', {
+                className: 'vfhls-shortcode',
+                text: '[vfhls_player id="' + videoId + '"]',
+                attrs: { title: 'Click to copy' }
+            });
+            sc.addEventListener('click', function () { copyShortcode(sc); });
+            scTd.appendChild(sc);
+            row.appendChild(scTd);
+
+            var actionsTd = document.createElement('td');
+            var del = document.createElement('a');
+            del.href = '#';
+            del.className = 'vfhls-delete-link';
+            del.textContent = 'Delete';
+            del.setAttribute('data-video-id', String(videoId));
+            del.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (!window.confirm('Delete this video and its files?')) return;
+                var form = new FormData();
+                form.append('action', 'vfhls_delete_video');
+                form.append('nonce', nonce);
+                form.append('video_id', String(videoId));
+                fetch(ajaxUrl, { method: 'POST', body: form })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (res && res.success) {
+                            row.remove();
+                        } else {
+                            alert('Failed to delete video.');
+                        }
+                    })
+                    .catch(function () { alert('Failed to delete video.'); });
+            });
+            actionsTd.appendChild(del);
+            row.appendChild(actionsTd);
+
+            tbody.insertBefore(row, tbody.firstChild);
+            processingIds.push(String(videoId));
+            return row;
+        }
+
+        function copyShortcode(el) {
+            var text = el.textContent.trim();
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            el.classList.add('copied');
+            var orig = el.textContent;
+            el.textContent = 'Copied!';
+            setTimeout(function () { el.textContent = orig; el.classList.remove('copied'); }, 1200);
+        }
+
+        document.querySelectorAll('.vfhls-shortcode').forEach(function (el) {
+            el.addEventListener('click', function () { copyShortcode(el); });
+        });
+
+        document.querySelectorAll('[data-vfhls-confirm]').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                var msg = el.getAttribute('data-vfhls-confirm');
+                if (!window.confirm(msg)) e.preventDefault();
+            });
+        });
+
+        document.querySelectorAll('tr[data-video-id]').forEach(function (row) {
+            var badge = row.querySelector('[data-field="status"]');
+            if (badge && (badge.textContent.trim() === 'processing' || badge.textContent.trim() === 'queued')) {
+                processingIds.push(row.dataset.videoId);
+            }
+        });
+
+        function setProgressCellComplete(row, color, label) {
+            var cell = row.querySelector('.vfhls-progress-cell');
+            if (!cell) return;
+            cell.textContent = '';
+            var span = document.createElement('span');
+            span.style.color = color;
+            span.textContent = label;
+            cell.appendChild(span);
+        }
+
+        function startPolling() {
+            if (pollRunning) return;
+            if (processingIds.length === 0) return;
+            pollRunning = true;
+
+            var pollInterval = setInterval(function () {
+                processingIds.slice().forEach(function (id) {
+                    var params = new URLSearchParams({
+                        action: 'vfhls_video_status',
+                        nonce: nonce,
+                        id: id
+                    });
+                    fetch(ajaxUrl + '?' + params.toString())
+                        .then(function (r) { return r.json(); })
+                        .then(function (res) {
+                            if (!res || !res.success) return;
+                            var data = res.data || {};
+                            var row = document.querySelector('tr[data-video-id="' + id + '"]');
+                            if (!row) return;
+
+                            var badge = row.querySelector('[data-field="status"]');
+                            var bar = row.querySelector('[data-field="bar"]');
+                            var pct = row.querySelector('[data-field="pct"]');
+
+                            if (data.status === 'processing') {
+                                if (badge) { badge.className = 'vfhls-badge vfhls-badge-processing'; badge.textContent = 'processing'; }
+                                if (pct) pct.textContent = 'Processing... ' + Math.round(data.progress || 0) + '%';
+                                if (bar) bar.style.width = (data.progress || 0) + '%';
+                            } else if (data.status === 'ready') {
+                                if (badge) { badge.className = 'vfhls-badge vfhls-badge-ready'; badge.textContent = 'ready'; }
+                                setProgressCellComplete(row, '#155724', 'Complete');
+                                processingIds.splice(processingIds.indexOf(id), 1);
+                            } else if (data.status === 'failed') {
+                                if (badge) { badge.className = 'vfhls-badge vfhls-badge-failed'; badge.textContent = 'failed'; }
+                                setProgressCellComplete(row, '#721c24', 'Failed');
+                                processingIds.splice(processingIds.indexOf(id), 1);
+                            }
+
+                            if (processingIds.length === 0) {
+                                clearInterval(pollInterval);
+                                pollRunning = false;
+                            }
+                        }).catch(function () {});
+                });
+            }, 5000);
+        }
+
+        if (uploadBtn) {
+            uploadBtn.addEventListener('click', async function () {
+                var file = fileInput.files[0];
+                if (!file) return alert('Select a video file first.');
+
+                uploadBtn.disabled = true;
+                uploadBtn.textContent = 'Uploading...';
+                var videoId = null;
+
+                try {
+                    var regForm = new FormData();
+                    regForm.append('action', 'vfhls_register_video');
+                    regForm.append('nonce', nonce);
+                    regForm.append('title', file.name);
+                    var regRes = await fetch(ajaxUrl, { method: 'POST', body: regForm });
+                    var regData = await regRes.json();
+                    if (!regData.success) throw new Error(regData.data || 'Failed to register video');
+                    videoId = regData.data.video_id;
+
+                    var urlForm = new FormData();
+                    urlForm.append('action', 'vfhls_get_upload_url');
+                    urlForm.append('nonce', nonce);
+                    urlForm.append('video_id', videoId);
+                    urlForm.append('filename', file.name);
+                    var urlRes = await fetch(ajaxUrl, { method: 'POST', body: urlForm });
+                    var urlData = await urlRes.json();
+                    if (!urlData.success) throw new Error(urlData.data || 'Failed to get upload URL');
+
+                    submitRow.style.display = 'none';
+                    dropzone.style.pointerEvents = 'none';
+                    dropzone.style.opacity = '0.5';
+                    var row = addRowToTable(videoId, file.name);
+                    var rowPct = row.querySelector('[data-field="pct"]');
+                    var rowBar = row.querySelector('[data-field="bar"]');
+                    var rowBadge = row.querySelector('[data-field="status"]');
+
+                    var xhr = new XMLHttpRequest();
+                    xhr.open('PUT', urlData.data.upload_url, true);
+                    xhr.setRequestHeader('Content-Type', file.type || 'video/mp4');
+                    xhr.upload.onprogress = function (e) {
+                        if (e.lengthComputable) {
+                            var pct = Math.round((e.loaded / e.total) * 100);
+                            if (rowBar) rowBar.style.width = pct + '%';
+                            if (rowPct) rowPct.textContent = 'Uploading... ' + pct + '%';
+                        }
+                    };
+
+                    await new Promise(function (resolve, reject) {
+                        xhr.onload = function () {
+                            if (xhr.status >= 200 && xhr.status < 300) resolve();
+                            else reject(new Error('Upload failed: HTTP ' + xhr.status));
+                        };
+                        xhr.onerror = function () { reject(new Error('Upload failed')); };
+                        xhr.send(file);
+                    });
+
+                    if (rowBadge) rowBadge.textContent = 'processing';
+                    if (rowPct) rowPct.textContent = 'Processing... 0%';
+                    if (rowBar) rowBar.style.width = '0%';
+
+                    var completeForm = new FormData();
+                    completeForm.append('action', 'vfhls_upload_complete');
+                    completeForm.append('nonce', nonce);
+                    completeForm.append('video_id', videoId);
+                    completeForm.append('file_key', urlData.data.file_key);
+                    completeForm.append('file_size_mb', (file.size / 1048576).toFixed(2));
+                    var completeRes = await fetch(ajaxUrl, { method: 'POST', body: completeForm });
+                    var completeData = await completeRes.json();
+                    if (!completeData.success) throw new Error('Failed to start encoding');
+
+                    dropzone.style.pointerEvents = '';
+                    dropzone.style.opacity = '';
+                    submitRow.style.display = 'none';
+                    fileName.style.display = 'none';
+                    fileInput.value = '';
+                    browseBtn.textContent = 'Choose File';
+                    uploadBtn.disabled = false;
+                    uploadBtn.textContent = 'Upload & Encode';
+
+                    startPolling();
+                } catch (err) {
+                    uploadStatus.style.display = 'block';
+                    uploadStatus.textContent = 'Error: ' + err.message;
+                    uploadBtn.disabled = false;
+                    uploadBtn.textContent = 'Upload & Encode';
+                    dropzone.style.pointerEvents = '';
+                    dropzone.style.opacity = '';
+                    submitRow.style.display = 'block';
+
+                    if (videoId) {
+                        fetch(ajaxUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                            body: 'action=vfhls_delete_video&nonce=' + nonce + '&video_id=' + videoId
+                        });
+                    }
+                }
+            });
+        }
+
+        startPolling();
+    });
+})();
