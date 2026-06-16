@@ -57,7 +57,46 @@
         return { quality: quality };
     }
 
-    function attachHls(video, url, onQuality) {
+    // Page-scoped one-shot refresh: if any video on the page hits 403/404 we
+    // ask WP to re-sync hls_url post_meta from the server (forward-compat for
+    // CDN URL changes). Shared across all players on the page so repeated
+    // failures fire one refresh, not N.
+    var refreshPromise = null;
+    function refreshUrlsOnce() {
+        if (refreshPromise) return refreshPromise;
+        refreshPromise = fetch(ajaxUrl + '?action=vfhls_refresh_urls', { method: 'POST' })
+            .then(function (r) { return r.json(); })
+            .catch(function () { return null; });
+        return refreshPromise;
+    }
+
+    function attachHls(video, url, onQuality, videoId) {
+        var retriedOnce = false;
+
+        function rebuildWithFreshUrl() {
+            if (retriedOnce) return;
+            retriedOnce = true;
+            refreshUrlsOnce().then(function () {
+                // Ask api-server directly for THIS video's current URL so we
+                // don't need to round-trip through WP post_meta again.
+                fetch(workerUrl + '/api/video/' + videoId, {
+                    headers: {}
+                }).then(function (r) { return r.ok ? r.json() : null; })
+                  .then(function (res) {
+                    var freshUrl = res && res.hls_url;
+                    if (!freshUrl || freshUrl === url) return;
+                    // Rebuild playback with the new URL.
+                    if (window.Hls && Hls.isSupported()) {
+                        var hls2 = new Hls();
+                        hls2.loadSource(freshUrl);
+                        hls2.attachMedia(video);
+                    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                        video.src = freshUrl;
+                    }
+                  }).catch(function () {});
+            });
+        }
+
         if (window.Hls && Hls.isSupported()) {
             var hls = new Hls();
             hls.loadSource(url);
@@ -66,22 +105,49 @@
                 var level = hls.levels[d.level];
                 if (level && onQuality) onQuality(level.height + 'p');
             });
+            // HLS.js fires ERROR on 403/404 from playlist or segments. Trigger
+            // a one-time URL refresh + rebuild if that happens.
+            hls.on(Hls.Events.ERROR, function (e, d) {
+                if (!d || !d.fatal) return;
+                var isNetwork = d.type === (Hls.ErrorTypes && Hls.ErrorTypes.NETWORK_ERROR);
+                if (!isNetwork) return;
+                hls.destroy();
+                rebuildWithFreshUrl();
+            });
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
             video.src = url;
+            // Native Safari HLS: no structured error callback, but the
+            // <video> element fires 'error' when the source fails to load.
+            video.addEventListener('error', function () {
+                if (!video.error) return;
+                // MEDIA_ERR_NETWORK (2) / MEDIA_ERR_SRC_NOT_SUPPORTED (4) can
+                // both indicate a dead URL; try once.
+                if (video.error.code === 2 || video.error.code === 4) {
+                    rebuildWithFreshUrl();
+                }
+            }, { once: true });
         }
     }
 
-    function renderPlayer(wrap, videoId, url) {
+    function renderPlayer(wrap, videoId, url, hero) {
         var video = document.createElement('video');
         video.id = 'vfhls-vid-' + videoId;
-        video.controls = true;
+        if (hero) {
+            video.autoplay = true;
+            video.muted = true;
+            video.loop = true;
+            video.setAttribute('autoplay', '');
+            video.setAttribute('muted', '');
+            video.setAttribute('loop', '');
+        } else {
+            video.controls = true;
+        }
         video.playsInline = true;
         video.setAttribute('playsinline', '');
-        video.style.cssText = 'width:100%;height:auto;border-radius:8px;background:#000;display:block;';
         wrap.textContent = '';
         wrap.appendChild(video);
         var tracker = trackPlayer(video, videoId);
-        attachHls(video, url, tracker.quality);
+        attachHls(video, url, tracker.quality, videoId);
     }
 
     function renderError(wrap) {
@@ -107,9 +173,10 @@
         if (!wrap) return;
         var status = opts.status || '';
         var savedUrl = opts.savedUrl || '';
+        var hero = !!opts.hero;
 
         if (status === 'ready' && savedUrl) {
-            renderPlayer(wrap, videoId, savedUrl);
+            renderPlayer(wrap, videoId, savedUrl, hero);
             return;
         }
         if (status === 'ready' || status === 'failed') return;
@@ -143,7 +210,7 @@
                     if (bar) bar.style.width = (res.progress || 0) + '%';
                     if (res.status === 'ready' && res.url) {
                         clearInterval(poll);
-                        renderPlayer(wrap, videoId, res.url);
+                        renderPlayer(wrap, videoId, res.url, hero);
                     } else if (res.status === 'failed') {
                         clearInterval(poll);
                         renderError(wrap);
@@ -157,6 +224,6 @@
         var video = document.getElementById(opts.elementId);
         if (!video) return;
         var tracker = trackPlayer(video, videoId);
-        attachHls(video, opts.url, tracker.quality);
+        attachHls(video, opts.url, tracker.quality, videoId);
     };
 })();

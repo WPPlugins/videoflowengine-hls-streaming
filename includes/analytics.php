@@ -61,12 +61,30 @@ add_action('admin_enqueue_scripts', function ($hook) {
 });
 
 function vfhls_analytics_page() {
+    $analytics_enabled = get_option('vfhls_analytics_enabled', '0') === '1';
+    $settings_url = admin_url('admin.php?page=vfhls-settings#vfhls-analytics-toggle');
     ?>
     <div class="wrap">
         <h1 style="display:flex;align-items:center;gap:8px;">
             <span class="dashicons dashicons-chart-bar" style="font-size:28px;width:28px;height:28px;"></span>
             Analytics
         </h1>
+
+        <?php if (!$analytics_enabled) : ?>
+            <div style="background:#fff8e1;border-left:4px solid #dba617;border-radius:4px;padding:14px 18px;margin:12px 0 20px;display:flex;gap:14px;align-items:flex-start;">
+                <span class="dashicons dashicons-warning" style="color:#dba617;font-size:22px;width:22px;height:22px;flex-shrink:0;margin-top:1px;"></span>
+                <div style="flex:1;">
+                    <p style="margin:0 0 6px;font-weight:600;color:#1d2327;font-size:14px;">Visitor analytics consent is currently OFF.</p>
+                    <p style="margin:0 0 10px;color:#4b5563;font-size:13px;line-height:1.5;">
+                        New playback events (views, watch time, quality, drop-off) are <strong>not being collected</strong> while consent is off.
+                        Any data shown below is historical — from a period when consent was enabled. To resume collection, enable consent in Settings.
+                    </p>
+                    <a href="<?php echo esc_url($settings_url); ?>" class="button button-primary" style="font-size:13px;">
+                        Enable analytics in Settings &rarr;
+                    </a>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <div class="vfhls-analytics">
             <div id="vfhls-analytics-loading" class="vfhls-loading">

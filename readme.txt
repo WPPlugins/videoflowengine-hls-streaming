@@ -1,67 +1,80 @@
 === VideoFlowEngine HLS Streaming ===
 Contributors: videoflowengine
-Tags: hls, video-streaming, self-hosted-video, video-hosting, lms
+Tags: hls, video-hosting, vimeo-alternative, lms, learndash
 Requires at least: 5.6
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Self-host HLS video on WordPress. Vimeo alternative using your own Cloudflare R2 storage. Works with LearnDash, Tutor LMS, LifterLMS.
+Replace Vimeo with managed WordPress video hosting. Adaptive HLS streaming, built-in analytics, no per-view fees. Works with LearnDash & Tutor LMS.
 
 == Description ==
 
-**Stop paying Vimeo to host videos on your own WordPress site.**
+**The managed WordPress video hosting plugin — adaptive HLS streaming without the Vimeo bill.**
 
-VideoFlowEngine lets you upload, encode, and stream HLS video on WordPress using your own Cloudflare R2 storage — no per-view fees, no bandwidth caps, no vendor lock-in.
+Stop paying Vimeo to host videos on your WordPress site. VideoFlowEngine gives you upload, encoding, CDN delivery, and analytics — all built into WordPress, all on flat-rate pricing with no per-view fees.
 
-Drop videos into any page, post, or LMS lesson with a shortcode or Gutenberg block. Videos auto-encode to adaptive HLS (360p / 720p / 1080p) and stream instantly via Cloudflare CDN.
+Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 720p / 1080p) and stream instantly via Cloudflare CDN. Drop into any page, post, or LMS lesson with `[vfhls_player id="123"]` or the Gutenberg block. Five minutes from install to live HLS stream.
 
 🎯 **Built for:**
 
-* **Course creators** on LearnDash, Tutor LMS, LifterLMS, LearnPress — ditch Vimeo without rebuilding your lessons
-* **Membership sites** that don't want YouTube recommendations pulling members away
-* **Agencies** managing video for multiple client sites
-* **SaaS / marketing sites** that want branded, ad-free video players
+* **Course creators** on LearnDash, Tutor LMS, LifterLMS, LearnPress — replace Vimeo without rebuilding your lessons
+* **Membership sites** that don't want YouTube recommendations pulling members away mid-lesson
+* **Agencies** managing video for multiple client sites from a single WordPress dashboard
+* **SaaS / marketing sites** that need a clean, branded, ad-free video player
 
-🚀 **What you get:**
+🚀 **WordPress video hosting that actually works:**
 
 * Upload videos directly from the WordPress dashboard
-* Automatic multi-resolution HLS encoding (360p / 720p / 1080p adaptive)
-* Fast global delivery via Cloudflare CDN
+* Automatic multi-resolution HLS encoding — 360p, 720p, 1080p adaptive
+* Fast global delivery via Cloudflare CDN — streams like Netflix, not like a raw MP4 file
 * Drop into any page, post, or LMS lesson via shortcode or Gutenberg block
-* Built-in analytics: views, watch time, drop-off — right inside WordPress
-* No ads, no external branding, no platform recommendations
+* Built-in analytics: views, watch time, drop-off — right inside WordPress admin
+* No ads, no external branding, no "watch on Vimeo" recommendations
 
 🔥 **Features**
 
-* Direct-to-cloud uploads from the WordPress admin (no server transcoding)
-* Adaptive HLS streaming — quality switches based on viewer's connection
+* Direct-to-cloud uploads (no server transcoding, no PHP upload size limits)
+* Adaptive HLS streaming — quality switches automatically based on the viewer's connection
 * `[vfhls_player id="123"]` shortcode for single videos
 * `[vfhls_gallery columns="3"]` shortcode for video grids
-* Gutenberg block for the modern editor
+* Gutenberg block for the block editor
 * Drag & drop upload with real-time encoding progress
-* Built-in analytics dashboard (views, watch time, drop-off, device)
+* Built-in analytics dashboard — views, watch time, drop-off, device breakdown
 * Free tier — no credit card required
+
+🎬 **Hero Add-On — Instant-Play Premium Video**
+
+Homepage hero videos, course intros, and featured testimonials should play *instantly* — no buffer wheel, no loading delay, no LCP penalty. The Hero add-on marks any one video as your Hero for full-HD instant-play delivery.
+
+Use `[vfhls_player id="123" hero]` to embed it. Switch which video is your Hero anytime from Settings.
+
+* **Instant playback** — plays on first tap, no buffer wheel, even on slow mobile connections
+* **Faster page load** — adaptive HLS, no full-file pre-download before playback starts
+* **Full HD 1080p** for the designated hero video
+* **One-click switch** — reassign the Hero to a different video anytime
+
+Perfect for: homepage hero sections, course intro lessons, sales-page testimonials, product demo reels.
 
 🎓 **Works with your LMS:**
 
-Drop the shortcode or block into any LMS lesson editor. Confirmed compatible via the WordPress block API:
+Drop the shortcode or block into any LMS lesson editor. Compatible with:
 
-* **LearnDash** — add videos to lessons, topics, quizzes
+* **LearnDash** — lessons, topics, quizzes, Focus Mode
 * **Tutor LMS** — lesson video blocks, course builder
 * **LifterLMS** — lesson and course content
 * **LearnPress** — lesson content
-* Any LMS that accepts standard WordPress shortcodes or blocks
+* Any LMS that accepts standard WordPress shortcodes or Gutenberg blocks
 
-❓ **Why not YouTube or Vimeo?**
+❓ **Why VideoFlowEngine instead of Vimeo?**
 
-* **No ads, no branding, no recommendations pulling viewers to competitors**
-* **No per-view or bandwidth charges** — you own the storage
-* **Private by default** — unlike YouTube unlisted / Vimeo review links, HLS segments are served from your own storage
-* **Analytics inside WordPress** — no separate dashboard, no third-party tracking
-* **Your content, your domain, your player** — full brand control
+* **No per-view charges** — flat plan pricing, never metered per play
+* **No ads or platform branding** — your player, your domain, your look
+* **No YouTube-style recommendations** pulling viewers out of your paid course
+* **Analytics inside WordPress** — views, watch time, drop-off without a separate dashboard
+* **Private by default** — videos are not surfaced on any public platform
 
 🔐 **Security & Privacy**
 
@@ -69,143 +82,139 @@ Drop the shortcode or block into any LMS lesson editor. Confirmed compatible via
 * Pre-signed upload URLs — video files never publicly exposed during upload
 * No data leaves your site until the admin explicitly clicks "Connect"
 * Visitor analytics are opt-in — disabled by default, toggled from Settings
-* Viewer IP is used only for 1-hour view deduplication, not stored long-term
+* Viewer IP used only for 1-hour view deduplication, not stored long-term
 
 **How it works:**
 
 1. Install and activate the plugin
-2. Go to VideoFlowEngine → Settings, click **Connect to VideoFlowEngine**, and review exactly which data will be sent before the free API key is provisioned (site URL, site name, admin email, WordPress/PHP/plugin versions)
-3. Upload videos from the VideoFlowEngine menu
-4. Videos are uploaded directly to cloud storage via pre-signed URLs, then encoded to HLS
-5. Paste the shortcode into any page, post, or LMS lesson — or use the Gutenberg block
+2. Go to VideoFlowEngine → Settings → click **Connect to VideoFlowEngine** (a consent screen shows exactly which data is sent before you confirm)
+3. Upload from the VideoFlowEngine menu — drag & drop, then wait a few minutes for HLS encoding
+4. Paste `[vfhls_player id="123"]` into any page, post, or LMS lesson — or use the Gutenberg block
 
 == Installation ==
 
-1. Upload the `videoflowengine-hls-streaming` folder to `/wp-content/plugins/`, or install via the WordPress plugin directory
-2. Activate the plugin through the **Plugins** screen in WordPress
-3. Go to **VideoFlowEngine → Settings** and click **Connect to VideoFlowEngine**. A consent screen lists exactly which data is sent to api.videoflowengine.com (site URL, site name, admin email, WordPress/PHP/plugin versions)
-4. After connecting, go to the **VideoFlowEngine** menu to upload your first video
+1. Upload the `videoflowengine-hls-streaming` folder to `/wp-content/plugins/`, or install directly via the WordPress plugin directory
+2. Activate through the **Plugins** screen in WordPress
+3. Go to **VideoFlowEngine → Settings** and click **Connect to VideoFlowEngine** (a consent screen lists exactly which data is sent to the API)
+4. Upload your first video from the **VideoFlowEngine** menu
 
 == Frequently Asked Questions ==
 
-= Is this a real Vimeo alternative? =
+= Is VideoFlowEngine free? =
 
-Yes. VideoFlowEngine replaces the core Vimeo workflow (host + encode + embed + analytics) with your own Cloudflare R2 storage and WordPress-native embeds. There's no per-view fee, no monthly bandwidth cap, and no external player branding.
+Yes. There is a free tier — no credit card required. The free tier includes up to 10 videos, 720p adaptive HLS encoding, 100 GB/month bandwidth, and basic per-video view counts. Paid plans unlock 1080p, more videos, higher storage limits, and the full analytics suite (watch time, drop-off, device breakdown).
 
-= Will this work with LearnDash / Tutor LMS / LifterLMS? =
+= Is this a real Vimeo replacement for WordPress? =
 
-Yes — any LMS that accepts standard WordPress shortcodes or Gutenberg blocks can embed VideoFlowEngine videos in lessons. Add the `[vfhls_player id="123"]` shortcode or the VideoFlowEngine block to a lesson's content, same as you would with any WordPress embed.
+Yes. VideoFlowEngine covers the full Vimeo workflow — upload, encode, embed, analytics — with managed cloud hosting and WordPress-native embeds. There are no per-view fees and no external player branding. To switch: download your source files from Vimeo (Settings → Distribution → Video File Download), re-upload to VideoFlowEngine, and swap the embed code. Most sites migrate in under an hour.
 
-= Do I need to set up Cloudflare R2 myself? =
+= Will this work with LearnDash? =
 
-No. VideoFlowEngine provides the storage and CDN as part of the service. The free tier lets you test without any external setup.
+Yes. Add `[vfhls_player id="123"]` or the VideoFlowEngine Gutenberg block to any LearnDash lesson, topic, or quiz — the same way you'd add any WordPress content block. The player works in Focus Mode and alongside LearnDash's quiz and certificate triggers. Full setup guide on our website.
 
-= Can I migrate existing videos from Vimeo / YouTube? =
+= Will this work with Tutor LMS, LifterLMS, or LearnPress? =
 
-Yes, by re-uploading. Direct import is not currently built in — download your source files from Vimeo / YouTube, then upload them to VideoFlowEngine. For bulk migrations, see the migration guide on our website.
+Yes — any LMS that accepts standard WordPress shortcodes or Gutenberg blocks works with VideoFlowEngine. That covers Tutor LMS, LifterLMS, LearnPress, WP Courseware, and most others on the market.
+
+= What is HLS streaming and why does it matter? =
+
+HLS (HTTP Live Streaming) is the adaptive streaming protocol used by Netflix and YouTube. Instead of downloading the entire video file before playback starts, HLS sends short segments and adjusts quality in real time based on the viewer's connection speed. The result: videos that start instantly and play without buffering on slow mobile connections — and no page-load penalty from a large MP4 file being fetched before a single frame plays.
+
+= How is VideoFlowEngine different from Vimeo? =
+
+The core difference is pricing model. Vimeo charges per-view on many plans and the bill grows with your audience. VideoFlowEngine is flat-rate — the same monthly price whether 5 or 5,000 people watch your videos. Beyond pricing: video is hosted under your domain (not Vimeo's), there are no ads or "watch on Vimeo" prompts, and analytics live inside WordPress admin rather than a separate Vimeo dashboard.
+
+= Do I need to set up Cloudflare R2 or any CDN myself? =
+
+No. VideoFlowEngine provides the storage, encoding servers, and Cloudflare CDN delivery as part of the managed service. There is nothing to configure. Install, connect, upload.
+
+= Can I migrate existing videos from Vimeo or YouTube? =
+
+Yes, by re-uploading. Download your source files from Vimeo (Settings → Distribution → Video File Download) or YouTube, then drag and drop them into VideoFlowEngine. Direct import from Vimeo/YouTube is not built in, but the upload-and-encode flow is the same as any new video. For bulk migrations, the migration guide on our website walks through the full process.
 
 = Do I need an API key? =
 
-Yes. After activation, go to **VideoFlowEngine → Settings** and click **Connect to VideoFlowEngine** to provision a free API key. For higher limits, upgrade at [videoflowengine.com/pricing](https://videoflowengine.com/pricing).
+Yes. After activation, click **Connect to VideoFlowEngine** in the Settings screen. This provisions a free API key automatically — no separate account registration or credit card needed.
 
-= Does this work without signup? =
+= Does this work without creating an account first? =
 
-Yes. Clicking "Connect to VideoFlowEngine" provisions a free account automatically — no form, no credit card, no separate signup. You'll see exactly what data is sent before connecting.
+Yes. Clicking "Connect to VideoFlowEngine" in the plugin Settings creates your account and provisions a free API key in one step. You will see exactly what data is sent before confirming.
 
-= What video formats are supported? =
+= What video formats are supported for upload? =
 
-MP4, MOV, AVI, MKV, WebM, and most other common formats. Videos are transcoded to HLS regardless of source format.
-
-= Where are videos processed and stored? =
-
-Videos are processed on VideoFlowEngine's external servers and delivered via Cloudflare CDN. Full details in the **External Services** section below.
-
-= Is my data safe? =
-
-Yes. All admin actions use WordPress capability checks. Uploads use signed URLs so files are never publicly exposed. No data leaves your site until you explicitly click Connect. Visitor analytics are opt-in and can be disabled any time from Settings.
+MP4, MOV, AVI, MKV, WebM, and most other common video formats. Files are transcoded to adaptive HLS regardless of source format.
 
 = Does this work in Elementor, Beaver Builder, Bricks, or other page builders? =
 
-Yes. Any builder that accepts shortcodes or Gutenberg blocks will render the VideoFlowEngine player.
+Yes. Any page builder that renders WordPress shortcodes or Gutenberg blocks will display the VideoFlowEngine player — including Elementor, Beaver Builder, Bricks, Divi, GeneratePress, Astra, and Kadence.
+
+= What is the Hero add-on? =
+
+The Hero add-on lets you designate one video as the "Hero" on your site. It gets full-HD 1080p encoding and an instant-play player optimised for homepage hero sections, course intros, and sales-page testimonials. Activate in VideoFlowEngine → Settings and embed with `[vfhls_player id="123" hero]`. The Hero can be reassigned to any other video at any time (24-hour cooldown between switches).
+
+= Can my homepage hero video autoplay silently? =
+
+Yes. The Hero player handles browser autoplay policies — muted-autoplay-then-unmute is supported out of the box. Use `[vfhls_player id="123" hero]` on your homepage.
+
+= Can I switch which video is my hero? =
+
+Yes. Go to VideoFlowEngine → Settings → Hero card → Change video. The new video re-encodes to the hero stream in a few minutes; the previous one reverts to your plan's standard encoding.
 
 == Screenshots ==
 
-1. Built-in analytics dashboard — views, watch time, drop-off, right inside WordPress
-2. Drag & drop video upload from the WordPress dashboard
-3. Real-time multi-resolution HLS encoding progress
-4. HLS video player embedded via shortcode or block
-5. One-click Connect — provision a free API key without a signup form
+1. Video analytics dashboard — per-video views, watch time, and drop-off right inside WordPress admin
+2. Drag & drop upload from the WordPress dashboard — files upload directly to cloud storage while the admin screen shows real-time encoding progress
+3. HLS video player embedded inside a LearnDash lesson via the Gutenberg block
+4. Plugin Settings — connect your site, manage the Hero video assignment, and toggle visitor analytics in one screen
+5. Hero add-on player — instant-play full-HD video for homepage hero sections, no buffer wheel even on mobile
 
 == External Services ==
 
-This plugin connects to an external service (VideoFlowEngine API at api.videoflowengine.com) to process, store, and stream videos. This service is required for the plugin to function. No data is sent to the external service until the site admin explicitly clicks "Connect to VideoFlowEngine" on the Settings page and is shown which fields will be transmitted.
+This plugin connects to VideoFlowEngine API (api.videoflowengine.com) to process, store, and deliver videos. This service is required for the plugin to function. No data is sent until the site admin explicitly clicks "Connect to VideoFlowEngine" and reviews the consent screen.
 
-**API endpoint:** [https://api.videoflowengine.com](https://api.videoflowengine.com)
+**API endpoint:** https://api.videoflowengine.com
 
-Data sent to the service may include:
+Data sent may include:
 
 * Video files (uploaded directly to cloud storage via pre-signed URLs)
 * Site URL, site name, admin email (for API key provisioning)
 * WordPress version, PHP version, plugin version
-* API key (for authentication)
-* Playback analytics when enabled (view counts, watch time, playback quality, viewer IP for deduplication — opt-in, disabled by default)
+* API key (for authentication on all subsequent requests)
+* Playback analytics when enabled — view counts, watch time, playback quality, viewer IP for deduplication (opt-in, disabled by default)
 
 Service Provider: VideoFlowEngine
-Website: [https://videoflowengine.com](https://videoflowengine.com)
-API: [https://api.videoflowengine.com](https://api.videoflowengine.com)
-Terms of Service: [https://videoflowengine.com/terms](https://videoflowengine.com/terms)
-Privacy Policy: [https://videoflowengine.com/privacy](https://videoflowengine.com/privacy)
+Website: https://videoflowengine.com
+API: https://api.videoflowengine.com
+Terms of Service: https://videoflowengine.com/terms
+Privacy Policy: https://videoflowengine.com/privacy
 
 == Third Party Libraries ==
 
-This plugin includes the following third-party library:
-
-* **hls.js** — HLS video playback in browsers
-  Included file: assets/js/hls.min.js (minified production build)
-  Source code: [https://github.com/video-dev/hls.js](https://github.com/video-dev/hls.js)
-  License: Apache License 2.0 (GPL-compatible)
-
-The minified file was obtained from the official hls.js GitHub releases. The full unminified source code is publicly available at the repository linked above.
+* **hls.js** — HLS video playback in browsers. Included file: `assets/js/hls.min.js` (minified production build). Source code: https://github.com/video-dev/hls.js. License: Apache License 2.0 (GPL-compatible).
 
 == Privacy ==
 
-This plugin sends video-related data to an external server for processing. No personal user data is intentionally collected or stored beyond what is needed to operate the service. No data is sent until the site admin explicitly connects via the Settings page.
-
-**Admin data (sent on connect):**
-
-* Site URL, site name, admin email
-* WordPress version, PHP version, plugin version
-
-**Video data (sent on upload):**
-
-* Video files (uploaded directly to cloud storage)
-* API key (for authentication)
-
-**Visitor analytics (opt-in only):**
-
-Visitor playback analytics are disabled by default and must be explicitly enabled by the site admin via a checkbox during initial connection or in Settings. When enabled, the following data is collected when visitors watch videos:
-
-* View events (play, pause, heartbeat, ended)
-* Watch time, playback position, video quality
-* Visitor IP address (used solely for view deduplication within a 1-hour window, not stored long-term)
-
-No visitor tracking occurs when analytics are disabled. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings.
-
-Analytics data is estimated based on player events and may not be 100% accurate.
-
-For full details, see the [Privacy Policy](https://videoflowengine.com/privacy).
+No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
 
-= 1.0.0 =
+= 1.0.1 =
+* New: Hero add-on — designate one video as your site's Hero for instant-play full-HD 1080p delivery. Activates from Settings; embed with `[vfhls_player id="X" hero]`
+* New: First-ready toast — after the first video finishes encoding, a prompt appears with the shortcode ready to copy
+* New: In-plugin subscription cancel button for Starter and Pro plans
+* Improvement: Hero shortcode column in the video list now auto-shows the `[vfhls_player id="X" hero]` variant for the assigned Hero video
+* Improvement: Hero video-chooser modal now uses inline status messages instead of native browser dialogs
+* Fix: Stripe checkout no longer redirects the current tab when opening the payment page in a new tab
+* Fix: Plugin reactivation now correctly records the analytics consent state and writes the GDPR audit log entry
+* Fix: Removed a duplicate analytics line that appeared on plan upgrade pages
+* Security: Added a WordPress capability check to the review-prompt dismissal AJAX handler
 
-* Initial release
-* Video upload with direct-to-CDN transfer
-* Multi-resolution HLS encoding (360p, 720p, 1080p adaptive streaming)
-* Admin interface with drag & drop upload
-* Real-time encoding progress
-* Shortcode player and gallery with analytics tracking
-* Built-in analytics page (views, watch time, drop-off)
-* Visitor analytics opt-in with admin toggle
-* View count deduplication (IP-based, 1 hour window)
-* API key authentication with free tier
+= 1.0.0 =
+* Initial release — WordPress video hosting with upload, HLS encoding, CDN delivery, and analytics
+* Direct-to-cloud uploads via pre-signed URLs (no server-side transcoding, no PHP upload limits)
+* Adaptive HLS encoding to 360p, 720p, and 1080p with automatic quality switching
+* Drag & drop upload interface with real-time encoding progress in WordPress admin
+* `[vfhls_player id="123"]` shortcode, `[vfhls_gallery]` shortcode, and Gutenberg block
+* Built-in analytics: views, watch time, drop-off, device breakdown
+* Visitor analytics opt-in — disabled by default, toggled from Settings
+* Free tier — no credit card required

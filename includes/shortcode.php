@@ -29,6 +29,20 @@ add_shortcode('vfhls_player', function ($atts) {
     $id = intval($atts['id'] ?? 0);
     if (!$id) return '<p class="vfhls-error">VideoFlowEngine: Invalid video ID.</p>';
 
+    // Hero embed pattern — [vfhls_player id="X" hero] or [vfhls_player id="X" hero="1"]
+    // Outputs autoplay / muted / loop / no-controls so the video reads as a
+    // background or featured element rather than a standard player.
+    $is_hero = false;
+    if (isset($atts['hero'])) {
+        $v = strtolower((string) $atts['hero']);
+        $is_hero = ($v === '' || $v === '1' || $v === 'true' || $v === 'yes' || $v === 'hero');
+    } elseif (is_array($atts)) {
+        // Numeric-indexed shortcode attributes — triggers `[vfhls_player id=X hero]`
+        foreach ($atts as $k => $v) {
+            if (is_int($k) && strtolower((string) $v) === 'hero') { $is_hero = true; break; }
+        }
+    }
+
     $status   = get_post_meta($id, 'vfhls_status', true);
     $progress = floatval(get_post_meta($id, 'vfhls_progress', true));
     $saved    = get_post_meta($id, 'vfhls_url', true);
@@ -41,14 +55,21 @@ add_shortcode('vfhls_player', function ($atts) {
             'id'       => $id,
             'status'   => (string) $status,
             'savedUrl' => (string) $saved,
+            'hero'     => $is_hero,
         )) . ');'
     );
 
+    $wrap_class = 'vfhls-player-wrap' . ($is_hero ? ' vfhls-player-wrap--hero' : '');
+
     ob_start();
     ?>
-    <div class="vfhls-player-wrap" id="vfhls-player-<?php echo esc_attr($id); ?>">
+    <div class="<?php echo esc_attr($wrap_class); ?>" id="vfhls-player-<?php echo esc_attr($id); ?>">
         <?php if ($status === 'ready' && $saved) : ?>
-            <video id="vfhls-vid-<?php echo esc_attr($id); ?>" controls playsinline></video>
+            <?php if ($is_hero) : ?>
+                <video id="vfhls-vid-<?php echo esc_attr($id); ?>" autoplay muted loop playsinline></video>
+            <?php else : ?>
+                <video id="vfhls-vid-<?php echo esc_attr($id); ?>" controls playsinline></video>
+            <?php endif; ?>
         <?php elseif ($status === 'failed') : ?>
             <div class="vfhls-error">
                 <p><strong>Encoding failed.</strong></p>

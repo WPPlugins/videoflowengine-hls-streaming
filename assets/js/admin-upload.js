@@ -95,7 +95,154 @@
                     note.style.cssText = 'color:#a0aec0;font-style:italic;';
                     note.textContent = 'See Settings for plan details';
                     tip.appendChild(note);
+
+                    // Hero badge on the assigned hero video's row
+                    if (d.hero_addon_active && d.hero_video_id) {
+                        var heroRow = document.querySelector('tr[data-video-id="' + d.hero_video_id + '"]');
+                        if (heroRow) {
+                            var badge = heroRow.querySelector('[data-field="hero-badge"]');
+                            if (badge) badge.style.display = '';
+                            // Swap the shortcode column to the hero variant so the user
+                            // copies [vfhls_player id="X" hero] (gets the hero CSS class
+                            // + hero-specific player UI). Plain shortcode still works.
+                            var heroShortcode = heroRow.querySelector('.vfhls-shortcode');
+                            if (heroShortcode) heroShortcode.textContent = '[vfhls_player id="' + d.hero_video_id + '" hero]';
+                        }
+                    }
+
+                    // Hero toast — Free tier only, >=24h since first upload,
+                    // not already dismissed (WP option or server flag)
+                    maybeShowHeroToast(d);
                 }).catch(function () {});
+        })();
+
+        // --- Hero first-upload toast ---
+        var heroToast = document.getElementById('vfhls-hero-toast');
+        var heroToastCta = document.getElementById('vfhls-hero-toast-cta');
+        var heroToastDismiss = document.getElementById('vfhls-hero-toast-dismiss');
+
+        function maybeShowHeroToast(plan) {
+            if (!heroToast) return;
+            if (plan.plan_name !== 'free') return;
+            if (plan.hero_addon_active) return;
+            if (plan.hero_toast_dismissed) return;
+            if (cfg.toastDismissed) return;
+            var firstUpload = parseInt(cfg.firstUploadAt || 0, 10);
+            if (!firstUpload) return;
+            var ageSec = (Date.now() / 1000) - firstUpload;
+            if (ageSec < (cfg.toastDelaySec || 86400)) return;
+            heroToast.style.display = '';
+        }
+
+        if (heroToastCta) {
+            heroToastCta.addEventListener('click', function () {
+                heroToastCta.disabled = true;
+                var orig = heroToastCta.textContent;
+                heroToastCta.textContent = 'Loading...';
+                var f = new FormData();
+                f.append('action', 'vfhls_hero_start_checkout');
+                f.append('nonce', nonce);
+                fetch(ajaxUrl, { method: 'POST', body: f })
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (res && res.success && res.data && res.data.website_url) {
+                            // Programmatic anchor click — avoids window.open + 'noopener'
+                            // quirk where the call returns null on success, causing the
+                            // popup-blocker fallback to redirect the current tab as well.
+                            var a = document.createElement('a');
+                            a.href = res.data.website_url;
+                            a.target = '_blank';
+                            a.rel = 'noopener noreferrer';
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                        } else {
+                            alert((res && res.data) || 'Could not start Hero checkout.');
+                        }
+                    })
+                    .catch(function () { alert('Network error.'); })
+                    .finally(function () {
+                        heroToastCta.disabled = false;
+                        heroToastCta.textContent = orig;
+                    });
+            });
+        }
+
+        if (heroToastDismiss) {
+            heroToastDismiss.addEventListener('click', function () {
+                if (heroToast) heroToast.style.display = 'none';
+                var f = new FormData();
+                f.append('action', 'vfhls_hero_dismiss_toast');
+                f.append('nonce', nonce);
+                fetch(ajaxUrl, { method: 'POST', body: f }).catch(function () {});
+            });
+        }
+
+        // --- First-ready toast ---
+        // Shown when ANY video reaches ready state, once, dismissible.
+        // Encourages copying the shortcode and pasting it into a page to verify playback.
+        var firstReadyToast = document.getElementById('vfhls-first-ready-toast');
+        var firstReadyShortcode = document.getElementById('vfhls-first-ready-shortcode');
+        var firstReadyCopyBtn = document.getElementById('vfhls-first-ready-copy');
+        var firstReadyDismissBtn = document.getElementById('vfhls-first-ready-toast-dismiss');
+
+        function maybeShowFirstReadyToast(videoId) {
+            if (!firstReadyToast) return;
+            if (cfg.firstReadyToastDismissed) return;
+            if (firstReadyToast.style.display !== 'none') return; // already visible
+            var shortcode = '[vfhls_player id="' + videoId + '"]';
+            if (firstReadyShortcode) firstReadyShortcode.textContent = shortcode;
+            firstReadyToast.style.display = '';
+        }
+
+        if (firstReadyCopyBtn) {
+            firstReadyCopyBtn.addEventListener('click', function () {
+                if (!firstReadyShortcode) return;
+                var text = firstReadyShortcode.textContent || '';
+                if (!text) return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(function () {
+                        var orig = firstReadyCopyBtn.textContent;
+                        firstReadyCopyBtn.textContent = 'Copied!';
+                        setTimeout(function () { firstReadyCopyBtn.textContent = orig; }, 1500);
+                    }).catch(function () {});
+                } else {
+                    // Fallback for older browsers
+                    var ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { document.execCommand('copy'); } catch (e) {}
+                    document.body.removeChild(ta);
+                    var orig = firstReadyCopyBtn.textContent;
+                    firstReadyCopyBtn.textContent = 'Copied!';
+                    setTimeout(function () { firstReadyCopyBtn.textContent = orig; }, 1500);
+                }
+            });
+        }
+
+        if (firstReadyDismissBtn) {
+            firstReadyDismissBtn.addEventListener('click', function () {
+                if (firstReadyToast) firstReadyToast.style.display = 'none';
+                cfg.firstReadyToastDismissed = true;
+                var f = new FormData();
+                f.append('action', 'vfhls_first_ready_dismiss_toast');
+                f.append('nonce', nonce);
+                fetch(ajaxUrl, { method: 'POST', body: f }).catch(function () {});
+            });
+        }
+
+        // On page load: if any existing video is already in ready state,
+        // show the toast for the first one we find.
+        (function showFirstReadyOnLoad() {
+            if (!firstReadyToast) return;
+            if (cfg.firstReadyToastDismissed) return;
+            var readyBadge = document.querySelector('.vfhls-badge-ready');
+            if (!readyBadge) return;
+            var row = readyBadge.closest('tr[data-video-id]');
+            if (!row) return;
+            var vid = row.getAttribute('data-video-id');
+            if (vid) maybeShowFirstReadyToast(vid);
         })();
 
         function buildEl(tag, opts) {
@@ -274,6 +421,7 @@
                                 if (badge) { badge.className = 'vfhls-badge vfhls-badge-ready'; badge.textContent = 'ready'; }
                                 setProgressCellComplete(row, '#155724', 'Complete');
                                 processingIds.splice(processingIds.indexOf(id), 1);
+                                maybeShowFirstReadyToast(id);
                             } else if (data.status === 'failed') {
                                 if (badge) { badge.className = 'vfhls-badge vfhls-badge-failed'; badge.textContent = 'failed'; }
                                 setProgressCellComplete(row, '#721c24', 'Failed');

@@ -20,9 +20,22 @@ add_action('admin_enqueue_scripts', function ($hook) {
     $base = plugin_dir_url(dirname(__FILE__));
     wp_enqueue_style('vfhls-admin', $base . 'assets/css/admin.css', array(), VFHLS_VERSION);
     wp_enqueue_script('vfhls-admin-upload', $base . 'assets/js/admin-upload.js', array(), VFHLS_VERSION, true);
+
+    // First-upload timestamp drives the 24h Hero toast delay.
+    // Toast dismissed state lives as a local WP option.
+    $first_upload_at = (int) get_option('vfhls_first_upload_at', 0);
+    $toast_dismissed = (int) get_option('vfhls_hero_toast_dismissed', 0) === 1;
+    $first_ready_dismissed = (int) get_option('vfhls_first_ready_toast_dismissed', 0) === 1;
+
     wp_localize_script('vfhls-admin-upload', 'VFHLS_UPLOAD', [
-        'ajaxUrl' => admin_url('admin-ajax.php'),
-        'nonce'   => wp_create_nonce('vfhls_upload_nonce'),
+        'ajaxUrl'                 => admin_url('admin-ajax.php'),
+        'nonce'                   => wp_create_nonce('vfhls_upload_nonce'),
+        'firstUploadAt'           => $first_upload_at,
+        'toastDismissed'          => $toast_dismissed,
+        'firstReadyToastDismissed'=> $first_ready_dismissed,
+        'toastDelaySec'           => 24 * 60 * 60, // 24h
+        'settingsUrl'             => admin_url('admin.php?page=vfhls-settings'),
+        'newPageUrl'              => admin_url('post-new.php?post_type=page'),
     ]);
 });
 
@@ -75,6 +88,42 @@ function vfhls_upload_page() {
             </div>
         </div>
 
+        <!-- First-ready toast: shown when any video reaches ready state, once, dismissible.
+             Encourages copying the shortcode and pasting it into a page to verify playback. -->
+        <div id="vfhls-first-ready-toast" style="display:none;background:linear-gradient(135deg,#ecfdf5,#f0fdf4);border:1px solid #86efac;border-radius:12px;padding:16px 18px;margin:16px 0;position:relative;">
+            <button type="button" id="vfhls-first-ready-toast-dismiss" aria-label="Dismiss" style="position:absolute;top:10px;right:12px;background:none;border:none;font-size:20px;line-height:1;color:#64748b;cursor:pointer;padding:0;">&times;</button>
+            <div style="display:flex;align-items:flex-start;gap:14px;">
+                <div style="flex-shrink:0;width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#10b981,#059669);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;">&#10003;</div>
+                <div style="flex:1;">
+                    <p style="margin:0 0 6px;font-weight:600;color:#1d2327;font-size:14px;">Your video is ready &#127881;</p>
+                    <p style="margin:0 0 12px;color:#475569;font-size:13px;line-height:1.5;">
+                        Copy the shortcode below and paste it into any page or post to see your video play.
+                    </p>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <code id="vfhls-first-ready-shortcode" style="background:#fff;border:1px solid #d4d4d8;border-radius:6px;padding:6px 10px;font-size:13px;color:#1d2327;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;"></code>
+                        <button type="button" class="button" id="vfhls-first-ready-copy">Copy shortcode</button>
+                        <a href="<?php echo esc_url(admin_url('post-new.php?post_type=page')); ?>" target="_blank" class="button button-primary">Add to a new page &rarr;</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hero toast: shown to Free users 24h after their first upload, once, dismissible -->
+        <div id="vfhls-hero-toast" style="display:none;background:linear-gradient(135deg,#eef2ff,#f5f3ff);border:1px solid #c7d2fe;border-radius:12px;padding:16px 18px;margin:16px 0;position:relative;">
+            <button type="button" id="vfhls-hero-toast-dismiss" aria-label="Dismiss" style="position:absolute;top:10px;right:12px;background:none;border:none;font-size:20px;line-height:1;color:#64748b;cursor:pointer;padding:0;">&times;</button>
+            <div style="display:flex;align-items:flex-start;gap:14px;">
+                <div style="flex-shrink:0;width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#2271b1,#7C3AED);display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;">&#9734;</div>
+                <div style="flex:1;">
+                    <p style="margin:0 0 6px;font-weight:600;color:#1d2327;font-size:14px;">Make one video look premium.</p>
+                    <p style="margin:0 0 12px;color:#475569;font-size:13px;line-height:1.5;">
+                        The <strong>Hero add-on</strong> upgrades any one video to Full HD with no watermark for <strong>$9/month</strong>. Perfect for your homepage or course intro.
+                    </p>
+                    <button type="button" class="button button-primary" id="vfhls-hero-toast-cta">Try Hero — $9/mo</button>
+                    <a href="https://videoflowengine.com/hero" target="_blank" style="margin-left:12px;font-size:13px;color:#2271b1;">Learn more &rarr;</a>
+                </div>
+            </div>
+        </div>
+
         <?php if (empty($videos)) : ?>
             <div class="vfhls-empty-state">
                 <span class="dashicons dashicons-format-video"></span>
@@ -105,7 +154,10 @@ function vfhls_upload_page() {
                     ?>
                         <tr data-video-id="<?php echo esc_attr($video->ID); ?>">
                             <td><?php echo esc_html($video->ID); ?></td>
-                            <td><?php echo esc_html($video->post_title); ?></td>
+                            <td>
+                                <?php echo esc_html($video->post_title); ?>
+                                <span class="vfhls-hero-badge" data-field="hero-badge" style="display:none;margin-left:6px;background:linear-gradient(135deg,#2271b1,#7C3AED);color:#fff;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:2px 7px;border-radius:10px;vertical-align:middle;">Hero</span>
+                            </td>
                             <td>
                                 <span class="vfhls-badge <?php echo esc_attr($badge_class); ?>" data-field="status">
                                     <?php echo esc_html($status); ?>

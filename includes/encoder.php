@@ -113,6 +113,11 @@ function vfhls_upload_complete() {
     // Save file_key for retry
     update_post_meta($video_id, 'vfhls_file_key', $file_key);
 
+    // Record first upload timestamp for the 24h Hero toast delay
+    if (!get_option('vfhls_first_upload_at')) {
+        update_option('vfhls_first_upload_at', time(), false);
+    }
+
     $response = wp_remote_post(vfhls_worker_url() . '/api/upload-complete', [
         'body'    => wp_json_encode([
             'video_id'    => $video_id,
@@ -132,4 +137,158 @@ function vfhls_upload_complete() {
 
     $data = json_decode(wp_remote_retrieve_body($response), true);
     wp_send_json_success($data);
+}
+
+// ==============================
+// Plan upgrade (Starter / Pro) — proxies to api-server's signed-token flow
+// ==============================
+
+add_action('wp_ajax_vfhls_plan_start_checkout', 'vfhls_plan_start_checkout');
+
+function vfhls_plan_start_checkout() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    $target = strtolower(sanitize_text_field(wp_unslash($_POST['plan'] ?? '')));
+    if (!in_array($target, ['starter', 'pro'], true)) {
+        wp_send_json_error('Invalid plan.');
+    }
+    if (empty(vfhls_api_key())) wp_send_json_error('Not connected.');
+
+    $response = wp_remote_post(vfhls_worker_url() . '/api/plan/checkout', [
+        'body'    => wp_json_encode(['plan' => $target]),
+        'headers' => [
+            'Content-Type' => 'application/json',
+            'X-API-Key'    => vfhls_api_key(),
+        ],
+        'timeout' => 15,
+    ]);
+    if (is_wp_error($response)) wp_send_json_error('Failed to reach VideoFlowEngine.');
+    $code = wp_remote_retrieve_response_code($response);
+    $data = json_decode(wp_remote_retrieve_body($response), true) ?: [];
+    if ($code >= 400 || empty($data['website_url'])) {
+        wp_send_json_error($data['error'] ?? 'Upgrade checkout failed.');
+    }
+    wp_send_json_success(['website_url' => $data['website_url']]);
+}
+
+// ==============================
+// Hero add-on — proxies to api-server endpoints
+// ==============================
+
+add_action('wp_ajax_vfhls_hero_start_checkout', 'vfhls_hero_start_checkout');
+add_action('wp_ajax_vfhls_hero_assign',         'vfhls_hero_assign');
+add_action('wp_ajax_vfhls_hero_cancel',         'vfhls_hero_cancel');
+add_action('wp_ajax_vfhls_hero_dismiss_toast',  'vfhls_hero_dismiss_toast');
+
+function vfhls_hero_start_checkout() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    if (empty(vfhls_api_key())) wp_send_json_error('Not connected.');
+
+    $response = wp_remote_post(vfhls_worker_url() . '/api/hero/checkout', [
+        'headers' => ['X-API-Key' => vfhls_api_key()],
+        'timeout' => 15,
+    ]);
+    if (is_wp_error($response)) wp_send_json_error('Failed to reach VideoFlowEngine.');
+    $code = wp_remote_retrieve_response_code($response);
+    $data = json_decode(wp_remote_retrieve_body($response), true) ?: [];
+    if ($code >= 400 || empty($data['website_url'])) {
+        wp_send_json_error($data['error'] ?? 'Hero checkout failed.');
+    }
+    wp_send_json_success(['website_url' => $data['website_url']]);
+}
+
+function vfhls_hero_assign() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    $video_id = isset($_POST['video_id']) ? intval(wp_unslash($_POST['video_id'])) : 0;
+    $post = $video_id ? get_post($video_id) : null;
+    if (!$post || $post->post_type !== 'vfhls_video') {
+        wp_send_json_error('Invalid video.');
+    }
+    if (empty(vfhls_api_key())) wp_send_json_error('Not connected.');
+
+    $response = wp_remote_post(vfhls_worker_url() . '/api/hero/assign/' . $video_id, [
+        'headers' => ['X-API-Key' => vfhls_api_key()],
+        'timeout' => 15,
+    ]);
+    if (is_wp_error($response)) wp_send_json_error('Failed to reach VideoFlowEngine.');
+    $code = wp_remote_retrieve_response_code($response);
+    $data = json_decode(wp_remote_retrieve_body($response), true) ?: [];
+    if ($code >= 400) {
+        wp_send_json_error($data['error'] ?? 'Assign failed.');
+    }
+    wp_send_json_success($data);
+}
+
+function vfhls_hero_cancel() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    if (empty(vfhls_api_key())) wp_send_json_error('Not connected.');
+
+    $response = wp_remote_post(vfhls_worker_url() . '/api/hero/cancel', [
+        'headers' => ['X-API-Key' => vfhls_api_key()],
+        'timeout' => 15,
+    ]);
+    if (is_wp_error($response)) wp_send_json_error('Failed to reach VideoFlowEngine.');
+    $code = wp_remote_retrieve_response_code($response);
+    $data = json_decode(wp_remote_retrieve_body($response), true) ?: [];
+    if ($code >= 400) {
+        wp_send_json_error($data['error'] ?? 'Cancel failed.');
+    }
+    wp_send_json_success($data);
+}
+
+add_action('wp_ajax_vfhls_plan_cancel', 'vfhls_plan_cancel');
+
+function vfhls_plan_cancel() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    if (empty(vfhls_api_key())) wp_send_json_error('Not connected.');
+
+    $response = wp_remote_post(vfhls_worker_url() . '/api/plan/cancel', [
+        'headers' => ['X-API-Key' => vfhls_api_key()],
+        'timeout' => 15,
+    ]);
+    if (is_wp_error($response)) wp_send_json_error('Failed to reach VideoFlowEngine.');
+    $code = wp_remote_retrieve_response_code($response);
+    $data = json_decode(wp_remote_retrieve_body($response), true) ?: [];
+    if ($code >= 400) {
+        wp_send_json_error($data['error'] ?? 'Cancel failed.');
+    }
+    wp_send_json_success($data);
+}
+
+function vfhls_hero_dismiss_toast() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    // Local flag so the WP admin stops showing the toast immediately.
+    update_option('vfhls_hero_toast_dismissed', 1, false);
+
+    // Mirror to the server so we don't re-show it if the user deactivates
+    // + reactivates the plugin (server state is source of truth).
+    if (!empty(vfhls_api_key())) {
+        wp_remote_post(vfhls_worker_url() . '/api/hero/dismiss-toast', [
+            'headers' => ['X-API-Key' => vfhls_api_key()],
+            'timeout' => 5,
+        ]);
+    }
+    wp_send_json_success();
+}
+
+add_action('wp_ajax_vfhls_first_ready_dismiss_toast', 'vfhls_first_ready_dismiss_toast');
+
+function vfhls_first_ready_dismiss_toast() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+    // Local-only nudge — no server mirror. If the user reinstalls the plugin
+    // and a fresh video reaches ready, they'll see the toast again. Acceptable.
+    update_option('vfhls_first_ready_toast_dismissed', 1, false);
+    wp_send_json_success();
 }
