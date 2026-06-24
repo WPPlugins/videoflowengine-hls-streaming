@@ -70,7 +70,7 @@
         return refreshPromise;
     }
 
-    function attachHls(video, url, onQuality, videoId) {
+    function attachHls(video, url, onQuality, videoId, hero) {
         var retriedOnce = false;
 
         function rebuildWithFreshUrl() {
@@ -98,7 +98,10 @@
         }
 
         if (window.Hls && Hls.isSupported()) {
-            var hls = new Hls();
+            // Hero videos get a high initial bandwidth estimate so hls.js picks
+            // a high quality level from the first segment instead of ramping up from 360p.
+            var hlsConfig = hero ? { abrEwmaDefaultEstimate: 8000000, startLevel: -1 } : {};
+            var hls = new Hls(hlsConfig);
             hls.loadSource(url);
             hls.attachMedia(video);
             hls.on(Hls.Events.LEVEL_SWITCHED, function (e, d) {
@@ -147,7 +150,7 @@
         wrap.textContent = '';
         wrap.appendChild(video);
         var tracker = trackPlayer(video, videoId);
-        attachHls(video, url, tracker.quality, videoId);
+        attachHls(video, url, tracker.quality, videoId, hero);
     }
 
     function renderError(wrap) {
@@ -226,4 +229,26 @@
         var tracker = trackPlayer(video, videoId);
         attachHls(video, opts.url, tracker.quality, videoId);
     };
+
+    // Auto-attach HLS to any <video> on the page whose src ends in .m3u8.
+    // Extracts VFE video ID from the R2 URL so analytics/heartbeat fire normally.
+    // Skips videos already managed by the VFE shortcode player.
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('video').forEach(function (video) {
+            if (video.closest('[id^="vfhls-player-"]')) return;
+
+            var src = video.src || '';
+            if (!src && video.querySelector('source')) {
+                src = video.querySelector('source').src || '';
+            }
+            if (!src.endsWith('.m3u8')) return;
+
+            var idMatch = src.match(/\/processed\/(\d+)\/index\.m3u8/);
+            var videoId = idMatch ? parseInt(idMatch[1], 10) : 0;
+
+            var isHero = video.loop;
+            var tracker = videoId ? trackPlayer(video, videoId) : { quality: function () {} };
+            attachHls(video, src, tracker.quality, videoId, isHero);
+        });
+    });
 })();

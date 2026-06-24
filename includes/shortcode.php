@@ -1,9 +1,11 @@
 <?php
 defined('ABSPATH') || exit;
 
+// Load public assets globally so hls.js auto-attaches to any <video src="*.m3u8"> on any page.
+add_action('wp_enqueue_scripts', 'vfhls_enqueue_public_assets');
+
 /**
- * Enqueue the public player assets. Called from each shortcode so the files
- * are only loaded on pages that actually use them.
+ * Enqueue the public player assets. Safe to call multiple times — wp_enqueue_script deduplicates.
  */
 function vfhls_enqueue_public_assets() {
     $base = plugin_dir_url(dirname(__FILE__));

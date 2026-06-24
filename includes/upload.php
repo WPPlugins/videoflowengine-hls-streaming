@@ -77,10 +77,7 @@ function vfhls_upload_page() {
                 <p id="vfhls-file-name" style="display:none;font-weight:600;color:#1d2327;"></p>
             </div>
             <div id="vfhls-submit-row" style="display:none;text-align:center;margin-bottom:20px;">
-                <button type="button" class="button button-primary button-hero" id="vfhls-upload-btn">
-                    <span class="dashicons dashicons-cloud-upload" style="vertical-align:middle;margin-right:6px;"></span>
-                    <span style="vertical-align:middle;">Upload &amp; Encode</span>
-                </button>
+                <button type="button" class="button button-primary button-hero" id="vfhls-upload-btn">Upload &amp; Encode</button>
             </div>
 
             <div id="vfhls-file-error" style="display:none;background:#f8d7da;border:1px solid #f5c6cb;border-radius:6px;padding:12px 16px;margin-top:12px;font-size:13px;color:#721c24;">
@@ -103,6 +100,13 @@ function vfhls_upload_page() {
                         <code id="vfhls-first-ready-shortcode" style="background:#fff;border:1px solid #d4d4d8;border-radius:6px;padding:6px 10px;font-size:13px;color:#1d2327;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;"></code>
                         <button type="button" class="button" id="vfhls-first-ready-copy">Copy shortcode</button>
                         <a href="<?php echo esc_url(admin_url('post-new.php?post_type=page')); ?>" target="_blank" class="button button-primary">Add to a new page &rarr;</a>
+                    </div>
+                    <p style="margin:10px 0 6px;color:#475569;font-size:13px;line-height:1.5;">
+                        Or paste the HLS URL directly into any video URL field on your site.
+                    </p>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <code id="vfhls-first-ready-hls-url" style="background:#fff;border:1px solid #d4d4d8;border-radius:6px;padding:6px 10px;font-size:13px;color:#1d2327;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;"></code>
+                        <button type="button" class="button" id="vfhls-first-ready-copy-url">Copy HLS URL</button>
                     </div>
                 </div>
             </div>
@@ -178,7 +182,14 @@ function vfhls_upload_page() {
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <span class="vfhls-shortcode" title="Click to copy">[vfhls_player id="<?php echo esc_attr($video->ID); ?>"]</span>
+                                <div class="vfhls-shortcode-wrap">
+                                    <span class="vfhls-shortcode" title="Click to copy">[vfhls_player id="<?php echo esc_attr($video->ID); ?>"]</span>
+                                    <?php
+                                    $hls_url = get_post_meta($video->ID, 'vfhls_url', true);
+                                    if ($status === 'ready' && $hls_url) : ?>
+                                        <button type="button" class="button vfhls-copy-url-btn" data-url="<?php echo esc_attr($hls_url); ?>">Copy URL</button>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                             <td>
                                 <?php if ($status === 'failed') :

@@ -184,14 +184,17 @@
         var firstReadyToast = document.getElementById('vfhls-first-ready-toast');
         var firstReadyShortcode = document.getElementById('vfhls-first-ready-shortcode');
         var firstReadyCopyBtn = document.getElementById('vfhls-first-ready-copy');
+        var firstReadyHlsUrl = document.getElementById('vfhls-first-ready-hls-url');
+        var firstReadyCopyUrlBtn = document.getElementById('vfhls-first-ready-copy-url');
         var firstReadyDismissBtn = document.getElementById('vfhls-first-ready-toast-dismiss');
 
-        function maybeShowFirstReadyToast(videoId) {
+        function maybeShowFirstReadyToast(videoId, hlsUrl) {
             if (!firstReadyToast) return;
             if (cfg.firstReadyToastDismissed) return;
             if (firstReadyToast.style.display !== 'none') return; // already visible
             var shortcode = '[vfhls_player id="' + videoId + '"]';
             if (firstReadyShortcode) firstReadyShortcode.textContent = shortcode;
+            if (firstReadyHlsUrl && hlsUrl) firstReadyHlsUrl.textContent = hlsUrl;
             firstReadyToast.style.display = '';
         }
 
@@ -221,6 +224,31 @@
             });
         }
 
+        if (firstReadyCopyUrlBtn) {
+            firstReadyCopyUrlBtn.addEventListener('click', function () {
+                if (!firstReadyHlsUrl) return;
+                var text = firstReadyHlsUrl.textContent || '';
+                if (!text) return;
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(function () {
+                        var orig = firstReadyCopyUrlBtn.textContent;
+                        firstReadyCopyUrlBtn.textContent = 'Copied!';
+                        setTimeout(function () { firstReadyCopyUrlBtn.textContent = orig; }, 1500);
+                    }).catch(function () {});
+                } else {
+                    var ta = document.createElement('textarea');
+                    ta.value = text;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { document.execCommand('copy'); } catch (e) {}
+                    document.body.removeChild(ta);
+                    var orig = firstReadyCopyUrlBtn.textContent;
+                    firstReadyCopyUrlBtn.textContent = 'Copied!';
+                    setTimeout(function () { firstReadyCopyUrlBtn.textContent = orig; }, 1500);
+                }
+            });
+        }
+
         if (firstReadyDismissBtn) {
             firstReadyDismissBtn.addEventListener('click', function () {
                 if (firstReadyToast) firstReadyToast.style.display = 'none';
@@ -242,7 +270,8 @@
             var row = readyBadge.closest('tr[data-video-id]');
             if (!row) return;
             var vid = row.getAttribute('data-video-id');
-            if (vid) maybeShowFirstReadyToast(vid);
+            var hlsEl = row.querySelector('.vfhls-hls-url');
+            if (vid) maybeShowFirstReadyToast(vid, hlsEl ? hlsEl.dataset.url : '');
         })();
 
         function buildEl(tag, opts) {
@@ -304,13 +333,16 @@
             row.appendChild(progTd);
 
             var scTd = document.createElement('td');
+            var scWrap = document.createElement('div');
+            scWrap.className = 'vfhls-shortcode-wrap';
             var sc = buildEl('span', {
                 className: 'vfhls-shortcode',
                 text: '[vfhls_player id="' + videoId + '"]',
                 attrs: { title: 'Click to copy' }
             });
             sc.addEventListener('click', function () { copyShortcode(sc); });
-            scTd.appendChild(sc);
+            scWrap.appendChild(sc);
+            scTd.appendChild(scWrap);
             row.appendChild(scTd);
 
             var actionsTd = document.createElement('td');
@@ -345,24 +377,63 @@
             return row;
         }
 
+        function copyText(text, btn, label) {
+            label = label || btn.textContent;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(function () {
+                    btn.textContent = 'Copied!';
+                    setTimeout(function () { btn.textContent = label; }, 1500);
+                }).catch(function () {});
+            } else {
+                var ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); } catch (e) {}
+                document.body.removeChild(ta);
+                btn.textContent = 'Copied!';
+                setTimeout(function () { btn.textContent = label; }, 1500);
+            }
+        }
+
         function copyShortcode(el) {
             var text = el.textContent.trim();
-            var ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); } catch (e) {}
-            document.body.removeChild(ta);
             el.classList.add('copied');
-            var orig = el.textContent;
-            el.textContent = 'Copied!';
-            setTimeout(function () { el.textContent = orig; el.classList.remove('copied'); }, 1200);
+            copyText(text, el, text);
+            setTimeout(function () { el.classList.remove('copied'); }, 1200);
+        }
+
+        function makeCopyUrlBtn(url) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'button vfhls-copy-url-btn';
+            btn.textContent = 'Copy URL';
+            btn.dataset.url = url;
+            btn.addEventListener('click', function () {
+                copyText(url, btn, 'Copy URL');
+            });
+            return btn;
+        }
+
+        function injectCopyUrlBtn(row, url) {
+            if (!url) return;
+            var wrap = row.querySelector('.vfhls-shortcode-wrap');
+            if (!wrap) return;
+            if (wrap.querySelector('.vfhls-copy-url-btn')) return;
+            wrap.appendChild(makeCopyUrlBtn(url));
         }
 
         document.querySelectorAll('.vfhls-shortcode').forEach(function (el) {
             el.addEventListener('click', function () { copyShortcode(el); });
+        });
+
+        document.addEventListener('click', function (e) {
+            var el = e.target.closest('.vfhls-copy-url-btn, .vfhls-hls-url');
+            if (!el) return;
+            var url = el.dataset.url || '';
+            if (!url) return;
+            copyText(url, el, 'Copy URL');
         });
 
         document.querySelectorAll('[data-vfhls-confirm]').forEach(function (el) {
@@ -420,8 +491,10 @@
                             } else if (data.status === 'ready') {
                                 if (badge) { badge.className = 'vfhls-badge vfhls-badge-ready'; badge.textContent = 'ready'; }
                                 setProgressCellComplete(row, '#155724', 'Complete');
+                                var hlsUrl = data.hls_url || data.url || '';
+                                injectCopyUrlBtn(row, hlsUrl);
                                 processingIds.splice(processingIds.indexOf(id), 1);
-                                maybeShowFirstReadyToast(id);
+                                maybeShowFirstReadyToast(id, hlsUrl);
                             } else if (data.status === 'failed') {
                                 if (badge) { badge.className = 'vfhls-badge vfhls-badge-failed'; badge.textContent = 'failed'; }
                                 setProgressCellComplete(row, '#721c24', 'Failed');

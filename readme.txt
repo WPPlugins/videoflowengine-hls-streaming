@@ -4,7 +4,7 @@ Tags: hls, video-hosting, vimeo-alternative, lms, learndash
 Requires at least: 5.6
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,6 +31,7 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 * Automatic multi-resolution HLS encoding — 360p, 720p, 1080p adaptive
 * Fast global delivery via Cloudflare CDN — streams like Netflix, not like a raw MP4 file
 * Drop into any page, post, or LMS lesson via shortcode or Gutenberg block
+* Works with ACF fields — any `<video>` tag pointing to a `.m3u8` URL is auto-detected and streamed via HLS
 * Built-in analytics: views, watch time, drop-off — right inside WordPress admin
 * No ads, no external branding, no "watch on Vimeo" recommendations
 
@@ -144,6 +145,10 @@ Yes. Clicking "Connect to VideoFlowEngine" in the plugin Settings creates your a
 
 MP4, MOV, AVI, MKV, WebM, and most other common video formats. Files are transcoded to adaptive HLS regardless of source format.
 
+= Does this work with ACF (Advanced Custom Fields) or custom theme video fields? =
+
+Yes. If your theme outputs a `<video>` tag with a `.m3u8` URL — for example via an ACF URL field used for a homepage hero or product video — the plugin automatically detects it and streams it via hls.js with full adaptive quality switching. No shortcode or extra configuration needed. This works with ACF, custom PHP templates, page builders, and any other mechanism that outputs a standard HTML `<video>` tag.
+
 = Does this work in Elementor, Beaver Builder, Bricks, or other page builders? =
 
 Yes. Any page builder that renders WordPress shortcodes or Gutenberg blocks will display the VideoFlowEngine player — including Elementor, Beaver Builder, Bricks, Divi, GeneratePress, Astra, and Kadence.
@@ -197,6 +202,12 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.0.2 =
+* **ACF & custom theme video support** — VideoFlowEngine now streams any `<video>` tag on your site that points to an HLS `.m3u8` source, including videos output via Advanced Custom Fields, custom PHP templates, or page builder fields. No shortcode required. Hero videos, product videos, and ACF-powered video fields all get adaptive HLS streaming automatically.
+* **Hero videos play at full HD instantly** — eliminated the quality ramp-up that caused hero and loop videos to start at 360p before switching to 720p or 1080p. Hero videos now open at the highest available quality from the first frame, delivering a faster, sharper first impression on homepages and landing pages.
+* **Copy HLS URL button** — the video list now shows a one-click Copy URL button next to each encoded video. The button appears immediately when encoding finishes — no page refresh needed. Use the URL to embed videos in ACF fields, custom templates, or any third-party player.
+* **Cleaner admin interface** — streamlined the Upload & Encode button and aligned the shortcode and Copy URL controls for a more consistent WordPress admin experience.
 
 = 1.0.1 =
 * New: Hero add-on — designate one video as your site's Hero for instant-play full-HD 1080p delivery. Activates from Settings; embed with `[vfhls_player id="X" hero]`
