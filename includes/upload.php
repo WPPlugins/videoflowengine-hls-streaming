@@ -65,12 +65,7 @@ function vfhls_upload_page() {
                 <span class="dashicons dashicons-upload"></span>
                 <p>Drag &amp; drop a video file here, or click to browse</p>
                 <p id="vfhls-file-size-limit" style="font-size:12px;color:#646970;margin:4px 0 8px;">
-                    Max file size: <span id="vfhls-max-size">50</span> MB per video
-                    <span id="vfhls-size-tooltip" class="vfhls-tooltip">&#9432;
-                        <span id="vfhls-tooltip-content" class="vfhls-tooltip-content"></span>
-                    </span>
-                    <br>
-                    <a href="<?php echo esc_url(admin_url('admin.php?page=vfhls-settings')); ?>" style="font-size:11px;color:#2271b1;text-decoration:none;">View plan limits</a>
+                    Max file size: 2 GB &nbsp;·&nbsp; Max duration: 60 minutes
                 </p>
                 <button type="button" class="button" id="vfhls-browse-btn">Choose File</button>
                 <input type="file" id="vfhls-file-input" accept="video/*" />
@@ -142,7 +137,8 @@ function vfhls_upload_page() {
                         <th>Status</th>
                         <th>Progress</th>
                         <th>Shortcode</th>
-                        <th>Actions</th>
+                        <th style="min-width:80px;">Minutes</th>
+                        <th style="min-width:80px;">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -150,6 +146,8 @@ function vfhls_upload_page() {
                         $status = get_post_meta($video->ID, 'vfhls_status', true) ?: 'unknown';
                         $progress = floatval(get_post_meta($video->ID, 'vfhls_progress', true));
                         $badge_class = 'vfhls-badge-' . esc_attr($status);
+                        $duration_sec = floatval(get_post_meta($video->ID, 'vfhls_duration', true));
+                        $minutes_used = $duration_sec > 0 ? ceil($duration_sec / 60) : null;
                         $delete_url = wp_nonce_url(
                             admin_url('admin.php?page=vfhls&delete_video=' . $video->ID),
                             'vfhls_delete_' . $video->ID,
@@ -190,6 +188,13 @@ function vfhls_upload_page() {
                                         <button type="button" class="button vfhls-copy-url-btn" data-url="<?php echo esc_attr($hls_url); ?>">Copy URL</button>
                                     <?php endif; ?>
                                 </div>
+                            </td>
+                            <td style="color:#1d2327;font-size:13px;min-width:80px;" data-field="minutes">
+                                <?php if ($minutes_used !== null) : ?>
+                                    <?php echo intval($minutes_used); ?> min
+                                <?php else : ?>
+                                    &mdash;
+                                <?php endif; ?>
                             </td>
                             <td>
                                 <?php if ($status === 'failed') :

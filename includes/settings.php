@@ -19,26 +19,10 @@ add_action('admin_enqueue_scripts', function ($hook) {
     wp_enqueue_style('vfhls-admin', $base . 'assets/css/admin.css', array(), VFHLS_VERSION);
     wp_enqueue_script('vfhls-admin-settings', $base . 'assets/js/admin-settings.js', array(), VFHLS_VERSION, true);
 
-    // Short list of ready videos for the Hero video-chooser modal.
-    $video_posts = get_posts([
-        'post_type'   => 'vfhls_video',
-        'numberposts' => -1,
-        'orderby'     => 'date',
-        'order'       => 'DESC',
-    ]);
-    $videos_for_js = [];
-    foreach ($video_posts as $vp) {
-        $videos_for_js[] = [
-            'id'     => (int) $vp->ID,
-            'title'  => $vp->post_title,
-            'status' => get_post_meta($vp->ID, 'vfhls_status', true) ?: 'unknown',
-        ];
-    }
-
     wp_localize_script('vfhls-admin-settings', 'VFHLS_SETTINGS', [
-        'ajaxUrl' => admin_url('admin-ajax.php'),
-        'nonce'   => wp_create_nonce('vfhls_upload_nonce'),
-        'videos'  => $videos_for_js,
+        'ajaxUrl'         => admin_url('admin-ajax.php'),
+        'nonce'           => wp_create_nonce('vfhls_upload_nonce'),
+        'credits_minutes' => $credits_minutes,
     ]);
 });
 
@@ -136,17 +120,15 @@ function vfhls_send_consent_to_server($value) {
 function vfhls_settings_page() {
     $api_key = get_option('vfhls_api_key', '');
 
-    $plan_name = 'Unknown';
+    $credits_minutes = 0;
     if (!empty($api_key)) {
-        $response = wp_remote_get(vfhls_worker_url() . '/plan-info', [
+        $response = wp_remote_get(vfhls_worker_url() . '/api/plan-info-credits', [
             'headers' => ['X-API-Key' => $api_key],
             'timeout' => 5,
         ]);
         if (!is_wp_error($response)) {
             $data = json_decode(wp_remote_retrieve_body($response), true);
-            if (!empty($data['plan_name'])) {
-                $plan_name = ucfirst($data['plan_name']);
-            }
+            $credits_minutes = isset($data['credits_minutes']) ? intval($data['credits_minutes']) : 0;
         }
     }
 
@@ -200,7 +182,7 @@ function vfhls_settings_page() {
                                value="<?php echo esc_attr($api_key); ?>"
                                class="regular-text" placeholder="vfhls_..." />
                         <?php if (!empty($api_key)) : ?>
-                            <p class="description">Your API key for <strong><?php echo esc_html($plan_name); ?></strong> plan.</p>
+                            <p class="description">Your API key for VideoFlowEngine.</p>
                         <?php else : ?>
                             <p class="description">Connect above or paste an existing API key manually.</p>
                         <?php endif; ?>
@@ -225,101 +207,55 @@ function vfhls_settings_page() {
 
         <?php if (!empty($api_key)) : ?>
         <hr style="margin:24px 0;" />
-        <h2 style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-            <span>Your Plan: <span style="color:#2271b1;"><?php echo esc_html($plan_name); ?></span></span>
-            <!-- Shown by JS only when current plan is starter/pro (paid). Hidden on Free. -->
-            <button type="button" class="button" id="vfhls-plan-cancel-btn"
-                    style="display:none;color:#b32d2e;font-size:13px;font-weight:400;">
-                Unsubscribe
-            </button>
-        </h2>
 
-        <div id="vfhls-plan-details" style="background:#f9f9f9;border:1px solid #dcdcde;border-radius:8px;padding:16px 20px;margin:12px 0;max-width:400px;">
-            <table style="width:100%;font-size:13px;border-collapse:collapse;">
-                <tr><td style="padding:6px 0;color:#646970;">Max file size</td><td style="padding:6px 0;text-align:right;font-weight:600;" id="vfhls-s-filesize">—</td></tr>
-                <tr><td style="padding:6px 0;color:#646970;">Max duration</td><td style="padding:6px 0;text-align:right;font-weight:600;" id="vfhls-s-duration">—</td></tr>
-                <tr><td style="padding:6px 0;color:#646970;">Videos</td><td style="padding:6px 0;text-align:right;font-weight:600;" id="vfhls-s-videos">—</td></tr>
-                <tr><td style="padding:6px 0;color:#646970;">Storage</td><td style="padding:6px 0;text-align:right;font-weight:600;" id="vfhls-s-storage">—</td></tr>
-            </table>
+        <!-- Credits balance -->
+        <h2 style="margin-bottom:12px;">Encoding Minutes</h2>
+
+        <?php if ($credits_minutes < 1) : ?>
+            <div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#991b1b;max-width:560px;">
+                <strong>No encoding minutes remaining.</strong> Buy credits below to continue uploading videos.
+            </div>
+        <?php elseif ($credits_minutes < 30) : ?>
+            <div style="background:#fff3cd;border:1px solid #fbbf24;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#92400e;max-width:560px;">
+                <strong>Running low</strong> — <?php echo intval($credits_minutes); ?> encoding minutes remaining. Top up below.
+            </div>
+        <?php endif; ?>
+
+        <div style="background:#f0f6fc;border:1px solid #c3d8ed;border-radius:8px;padding:16px 20px;margin-bottom:20px;max-width:300px;">
+            <div style="font-size:28px;font-weight:700;color:#1d2327;" id="vfhls-credits-balance"><?php echo intval($credits_minutes); ?></div>
+            <div style="font-size:13px;color:#646970;margin-top:2px;">encoding minutes remaining</div>
+            <div style="font-size:12px;color:#646970;margin-top:4px;">~1 minute of video = 1 encoding minute</div>
         </div>
 
-        <!-- Upgrade buttons — shown conditionally based on current plan (JS) -->
-        <div id="vfhls-upgrade-buttons" style="margin-top:16px;display:none;">
-            <p style="margin:0 0 10px;color:#3c434a;">Need more storage, higher limits, or no watermark?</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                <button type="button" class="button button-primary vfhls-upgrade-btn" data-plan="starter">
-                    Upgrade to Starter <span style="opacity:0.8;font-weight:400;">— $49/mo</span>
-                </button>
-                <button type="button" class="button button-primary vfhls-upgrade-btn" data-plan="pro">
-                    Upgrade to Pro <span style="opacity:0.8;font-weight:400;">— $99/mo</span>
-                </button>
+        <!-- Buy Credits -->
+        <h3 style="margin:0 0 12px;">Buy Credits</h3>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+            <div class="vfhls-pack-card" data-pack="starter" style="border:1px solid #dcdcde;border-radius:10px;padding:16px 20px;min-width:140px;cursor:pointer;background:#fff;text-align:center;">
+                <div style="font-weight:700;font-size:16px;color:#1d2327;">300 min</div>
+                <div style="font-size:22px;font-weight:700;color:#2271b1;margin:4px 0;">$9</div>
+                <div style="font-size:12px;color:#646970;">Starter</div>
+                <button type="button" class="button button-primary vfhls-buy-btn" data-pack="starter" style="margin-top:10px;width:100%;">Buy</button>
             </div>
-            <p style="margin:8px 0 0;font-size:12px;color:#646970;">Opens a secure Stripe checkout on videoflowengine.com. Cancel anytime.</p>
-        </div>
-
-        <!-- Hero card — rendered by JS. Three states:
-             1. Free, no sub        → Offer (pay $9/mo)
-             2. Starter/Pro, no hero → Free-feature (pick a video, included with plan)
-             3. Any tier, hero set   → Active (Change / Cancel-or-Remove) -->
-        <div id="vfhls-hero-card" style="display:none;margin-top:20px;max-width:640px;background:#fff;border:1px solid #dcdcde;border-radius:10px;padding:20px 22px;">
-            <!-- State 1: Free offer -->
-            <div id="vfhls-hero-card-offer" style="display:none;">
-                <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-                    <span style="background:linear-gradient(135deg,#2271b1,#7C3AED);color:#fff;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:4px;">Hero Add-on</span>
-                    <span style="color:#1d2327;font-weight:600;font-size:14px;">$9/month</span>
-                </div>
-                <h3 style="margin:0 0 6px;font-size:16px;color:#1d2327;">Upgrade one video to Full HD, no watermark.</h3>
-                <p style="margin:0 0 14px;color:#50575e;font-size:13px;line-height:1.5;">
-                    Pick any video — we'll re-encode it at 1080p with no watermark.
-                    Perfect for your homepage hero, a course intro, or any video you want to look premium.
-                    Switch the video anytime. Cancel anytime.
-                </p>
-                <button type="button" class="button button-primary" id="vfhls-hero-add-btn">Add Hero — $9/mo</button>
-                <a href="https://videoflowengine.com/hero" target="_blank" style="margin-left:8px;font-size:13px;color:#2271b1;">Learn more &rarr;</a>
+            <div class="vfhls-pack-card" data-pack="standard" style="border:2px solid #2271b1;border-radius:10px;padding:16px 20px;min-width:140px;cursor:pointer;background:#fff;text-align:center;position:relative;">
+                <div style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#2271b1;color:#fff;font-size:10px;font-weight:700;padding:2px 10px;border-radius:10px;white-space:nowrap;">Most Popular</div>
+                <div style="font-weight:700;font-size:16px;color:#1d2327;">700 min</div>
+                <div style="font-size:22px;font-weight:700;color:#2271b1;margin:4px 0;">$19</div>
+                <div style="font-size:12px;color:#646970;">Standard</div>
+                <button type="button" class="button button-primary vfhls-buy-btn" data-pack="standard" style="margin-top:10px;width:100%;">Buy</button>
             </div>
-
-            <!-- State 2: Starter/Pro, included-free feature, no hero assigned yet -->
-            <div id="vfhls-hero-card-free-feature" style="display:none;">
-                <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
-                    <span style="background:linear-gradient(135deg,#2271b1,#7C3AED);color:#fff;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:4px;">Hero</span>
-                    <span style="background:#d1fae5;color:#065f46;font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;">Included with your plan</span>
-                </div>
-                <h3 style="margin:0 0 6px;font-size:16px;color:#1d2327;">Mark one video as your Hero.</h3>
-                <p style="margin:0 0 14px;color:#50575e;font-size:13px;line-height:1.5;">
-                    Your plan already streams every video in Full HD with no watermark.
-                    Marking a video as Hero adds a semantic badge in this admin and makes it easy to embed with autoplay + no controls:
-                    <code>[vfhls_player id="X" hero]</code>. Free with your plan. Switch anytime.
-                </p>
-                <button type="button" class="button button-primary" id="vfhls-hero-pick-btn">Mark a hero video</button>
-            </div>
-
-            <!-- State 3: Active (shared between Free-w/-sub and Starter/Pro-with-hero) -->
-            <div id="vfhls-hero-card-active" style="display:none;">
-                <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-                    <span style="background:#22c55e;color:#fff;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:3px 8px;border-radius:4px;">Hero · Active</span>
-                    <span id="vfhls-hero-active-subtitle" style="color:#50575e;font-size:12px;"></span>
-                </div>
-                <p style="margin:0 0 6px;color:#1d2327;font-size:14px;">
-                    <strong>Hero is active.</strong>
-                    Applied to: <strong><span id="vfhls-hero-video-label">—</span></strong>
-                </p>
-                <p style="margin:0 0 14px;color:#50575e;font-size:13px;" id="vfhls-hero-active-desc">That video streams at 1080p with no watermark. You can switch to another video anytime.</p>
-                <button type="button" class="button" id="vfhls-hero-change-btn">Change video</button>
-                <button type="button" class="button" id="vfhls-hero-cancel-btn" style="margin-left:6px;color:#b32d2e;">Cancel add-on</button>
+            <div class="vfhls-pack-card" data-pack="large" style="border:1px solid #dcdcde;border-radius:10px;padding:16px 20px;min-width:140px;cursor:pointer;background:#fff;text-align:center;">
+                <div style="font-weight:700;font-size:16px;color:#1d2327;">2,000 min</div>
+                <div style="font-size:22px;font-weight:700;color:#2271b1;margin:4px 0;">$49</div>
+                <div style="font-size:12px;color:#646970;">Large</div>
+                <button type="button" class="button button-primary vfhls-buy-btn" data-pack="large" style="margin-top:10px;width:100%;">Buy</button>
             </div>
         </div>
+        <p style="font-size:12px;color:#646970;margin:0 0 24px;">Credits never expire. Packs stack — balances add up.</p>
 
-        <!-- Hero video-chooser modal -->
-        <div id="vfhls-hero-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.5);z-index:160001;align-items:center;justify-content:center;padding:20px;">
-            <div style="background:#fff;border-radius:12px;max-width:480px;width:100%;max-height:80vh;overflow:auto;padding:22px 24px;box-shadow:0 12px 40px rgba(0,0,0,0.25);">
-                <h3 style="margin:0 0 6px;font-size:18px;color:#1d2327;">Choose your Hero video</h3>
-                <p style="margin:0 0 14px;color:#50575e;font-size:13px;">Pick a ready video to upgrade. Re-encoding at 1080p no-watermark takes a few minutes.</p>
-                <div id="vfhls-hero-modal-list" style="border:1px solid #e5e7eb;border-radius:8px;max-height:300px;overflow:auto;"></div>
-                <div id="vfhls-hero-modal-msg" style="display:none;margin-top:12px;padding:10px 12px;border-radius:6px;font-size:13px;"></div>
-                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
-                    <button type="button" class="button" id="vfhls-hero-modal-cancel">Cancel</button>
-                </div>
-            </div>
+        <!-- Purchase history -->
+        <h3 style="margin:0 0 10px;">Purchase History</h3>
+        <div id="vfhls-purchase-history" style="max-width:560px;">
+            <p style="color:#646970;font-size:13px;">Loading…</p>
         </div>
 
         <?php endif; ?>

@@ -282,6 +282,67 @@ function vfhls_hero_dismiss_toast() {
     wp_send_json_success();
 }
 
+// ==============================
+// Credits model AJAX handlers
+// ==============================
+
+add_action('wp_ajax_vfhls_get_credits',        'vfhls_get_credits');
+add_action('wp_ajax_vfhls_buy_credits',         'vfhls_buy_credits');
+add_action('wp_ajax_vfhls_get_credit_history',  'vfhls_get_credit_history');
+
+function vfhls_get_credits() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    $response = wp_remote_get(vfhls_worker_url() . '/api/credits', [
+        'headers' => ['X-API-Key' => vfhls_api_key()],
+        'timeout' => 5,
+    ]);
+    if (is_wp_error($response)) wp_send_json_error('Failed to reach VideoFlowEngine.');
+    $data = json_decode(wp_remote_retrieve_body($response), true) ?: [];
+    wp_send_json_success($data);
+}
+
+function vfhls_buy_credits() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    $pack = strtolower(sanitize_text_field(wp_unslash($_POST['pack'] ?? '')));
+    if (!in_array($pack, ['starter', 'standard', 'large'], true)) {
+        wp_send_json_error('Invalid pack.');
+    }
+    if (empty(vfhls_api_key())) wp_send_json_error('Not connected.');
+
+    $response = wp_remote_post(vfhls_worker_url() . '/api/buy-credits', [
+        'body'    => wp_json_encode(['pack' => $pack]),
+        'headers' => [
+            'Content-Type' => 'application/json',
+            'X-API-Key'    => vfhls_api_key(),
+        ],
+        'timeout' => 15,
+    ]);
+    if (is_wp_error($response)) wp_send_json_error('Failed to reach VideoFlowEngine.');
+    $code = wp_remote_retrieve_response_code($response);
+    $data = json_decode(wp_remote_retrieve_body($response), true) ?: [];
+    if ($code >= 400 || empty($data['url'])) {
+        wp_send_json_error($data['message'] ?? 'Could not start checkout.');
+    }
+    wp_send_json_success(['url' => $data['url']]);
+}
+
+function vfhls_get_credit_history() {
+    if (!current_user_can('manage_options')) wp_send_json_error('Unauthorized', 403);
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    $response = wp_remote_get(vfhls_worker_url() . '/api/credits/history', [
+        'headers' => ['X-API-Key' => vfhls_api_key()],
+        'timeout' => 5,
+    ]);
+    if (is_wp_error($response)) wp_send_json_error('Failed to reach VideoFlowEngine.');
+    $data = json_decode(wp_remote_retrieve_body($response), true) ?: [];
+    wp_send_json_success($data);
+}
+
 add_action('wp_ajax_vfhls_first_ready_dismiss_toast', 'vfhls_first_ready_dismiss_toast');
 
 function vfhls_first_ready_dismiss_toast() {

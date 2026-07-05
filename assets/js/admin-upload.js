@@ -53,68 +53,26 @@
         });
 
         function showFile(file) {
-            fileName.textContent = file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB)';
+            var fileSizeMB = file.size / 1048576;
+            var fileError = document.getElementById('vfhls-file-error');
+            var fileErrorText = document.getElementById('vfhls-file-error-text');
+            if (fileSizeMB > MAX_FILE_SIZE_MB) {
+                fileError.style.display = 'block';
+                fileErrorText.textContent = 'File is too large (' + fileSizeMB.toFixed(0) + ' MB). Maximum file size is 2 GB.';
+                submitRow.style.display = 'none';
+                return;
+            }
+            fileName.textContent = file.name + ' (' + fileSizeMB.toFixed(1) + ' MB)';
             fileName.style.display = 'block';
             submitRow.style.display = 'block';
             browseBtn.textContent = 'Change File';
-            document.getElementById('vfhls-file-error').style.display = 'none';
+            fileError.style.display = 'none';
             uploadStatus.style.display = 'none';
         }
 
-        var currentPlan = {};
-
-        (function fetchPlan() {
-            var form = new FormData();
-            form.append('action', 'vfhls_get_plan_info');
-            form.append('nonce', nonce);
-            fetch(ajaxUrl, { method: 'POST', body: form })
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    if (!data || !data.success || !data.data) return;
-                    currentPlan = data.data;
-                    var d = data.data;
-                    var name = d.plan_name.charAt(0).toUpperCase() + d.plan_name.slice(1);
-                    var dur = Math.floor(d.max_duration_sec / 60);
-                    var storage = d.storage_mb >= 1024 ? (d.storage_mb / 1024) + ' GB' : d.storage_mb + ' MB';
-
-                    document.getElementById('vfhls-max-size').textContent = d.max_file_size_mb;
-                    var tip = document.getElementById('vfhls-tooltip-content');
-                    tip.textContent = '';
-                    var lines = [
-                        name + ' plan limits:',
-                        '\u2022 ' + dur + ' min duration',
-                        '\u2022 ' + d.max_videos + ' videos',
-                        '\u2022 ' + storage + ' storage'
-                    ];
-                    lines.forEach(function (line, i) {
-                        if (i > 0) tip.appendChild(document.createElement('br'));
-                        tip.appendChild(document.createTextNode(line));
-                    });
-                    tip.appendChild(document.createElement('br'));
-                    var note = document.createElement('span');
-                    note.style.cssText = 'color:#a0aec0;font-style:italic;';
-                    note.textContent = 'See Settings for plan details';
-                    tip.appendChild(note);
-
-                    // Hero badge on the assigned hero video's row
-                    if (d.hero_addon_active && d.hero_video_id) {
-                        var heroRow = document.querySelector('tr[data-video-id="' + d.hero_video_id + '"]');
-                        if (heroRow) {
-                            var badge = heroRow.querySelector('[data-field="hero-badge"]');
-                            if (badge) badge.style.display = '';
-                            // Swap the shortcode column to the hero variant so the user
-                            // copies [vfhls_player id="X" hero] (gets the hero CSS class
-                            // + hero-specific player UI). Plain shortcode still works.
-                            var heroShortcode = heroRow.querySelector('.vfhls-shortcode');
-                            if (heroShortcode) heroShortcode.textContent = '[vfhls_player id="' + d.hero_video_id + '" hero]';
-                        }
-                    }
-
-                    // Hero toast — Free tier only, >=24h since first upload,
-                    // not already dismissed (WP option or server flag)
-                    maybeShowHeroToast(d);
-                }).catch(function () {});
-        })();
+        // Flat limits for credits model — no per-plan variance
+        var MAX_FILE_SIZE_MB = 2048;  // 2 GB
+        var MAX_DURATION_MIN = 60;    // enforced server-side; shown as info to user
 
         // --- Hero first-upload toast ---
         var heroToast = document.getElementById('vfhls-hero-toast');
@@ -294,7 +252,7 @@
                 var table = buildEl('table', { className: 'vfhls-table' });
                 var thead = document.createElement('thead');
                 var headRow = document.createElement('tr');
-                ['ID','Title','Status','Progress','Shortcode','Actions'].forEach(function (label) {
+                ['ID','Title','Status','Progress','Shortcode','Minutes','Actions'].forEach(function (label) {
                     headRow.appendChild(buildEl('th', { text: label }));
                 });
                 thead.appendChild(headRow);
@@ -344,6 +302,13 @@
             scWrap.appendChild(sc);
             scTd.appendChild(scWrap);
             row.appendChild(scTd);
+
+            var minutesTd = buildEl('td', {
+                text: '—',
+                attrs: { 'data-field': 'minutes' },
+                style: 'min-width:80px;font-size:13px;color:#1d2327;'
+            });
+            row.appendChild(minutesTd);
 
             var actionsTd = document.createElement('td');
             var del = document.createElement('a');
@@ -486,13 +451,18 @@
 
                             if (data.status === 'processing') {
                                 if (badge) { badge.className = 'vfhls-badge vfhls-badge-processing'; badge.textContent = 'processing'; }
-                                if (pct) pct.textContent = 'Processing... ' + Math.round(data.progress || 0) + '%';
+                                if (pct) pct.textContent = Math.round(data.progress || 0) + '%';
                                 if (bar) bar.style.width = (data.progress || 0) + '%';
                             } else if (data.status === 'ready') {
                                 if (badge) { badge.className = 'vfhls-badge vfhls-badge-ready'; badge.textContent = 'ready'; }
                                 setProgressCellComplete(row, '#155724', 'Complete');
                                 var hlsUrl = data.hls_url || data.url || '';
                                 injectCopyUrlBtn(row, hlsUrl);
+                                // Update Minutes cell live — no reload needed
+                                if (data.duration_sec && data.duration_sec > 0) {
+                                    var minCell = row.querySelector('[data-field="minutes"]');
+                                    if (minCell) minCell.textContent = Math.ceil(data.duration_sec / 60) + ' min';
+                                }
                                 processingIds.splice(processingIds.indexOf(id), 1);
                                 maybeShowFirstReadyToast(id, hlsUrl);
                             } else if (data.status === 'failed') {
@@ -553,7 +523,7 @@
                         if (e.lengthComputable) {
                             var pct = Math.round((e.loaded / e.total) * 100);
                             if (rowBar) rowBar.style.width = pct + '%';
-                            if (rowPct) rowPct.textContent = 'Uploading... ' + pct + '%';
+                            if (rowPct) rowPct.textContent = 'Uploading ' + pct + '%';
                         }
                     };
 
@@ -567,7 +537,7 @@
                     });
 
                     if (rowBadge) rowBadge.textContent = 'processing';
-                    if (rowPct) rowPct.textContent = 'Processing... 0%';
+                    if (rowPct) rowPct.textContent = '0%';
                     if (rowBar) rowBar.style.width = '0%';
 
                     var completeForm = new FormData();

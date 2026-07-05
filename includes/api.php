@@ -106,6 +106,9 @@ function vfhls_fetch_and_sync_status($video_id) {
     if ($status === 'ready' && !empty($data['hls_url'])) {
         update_post_meta($video_id, 'vfhls_url', sanitize_url($data['hls_url']));
         update_post_meta($video_id, 'vfhls_progress', 100);
+        if (!empty($data['duration_sec'])) {
+            update_post_meta($video_id, 'vfhls_duration', floatval($data['duration_sec']));
+        }
     }
 
     return $data;

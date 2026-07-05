@@ -1,14 +1,14 @@
 === VideoFlowEngine HLS Streaming ===
 Contributors: videoflowengine
-Tags: hls, video-hosting, vimeo-alternative, lms, learndash
+Tags: hls, vimeo-alternative, tutor-hosting, learndash-hosting, lms-hosting
 Requires at least: 5.6
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Replace Vimeo with managed WordPress video hosting. Adaptive HLS streaming, built-in analytics, no per-view fees. Works with LearnDash & Tutor LMS.
+WordPress video hosting and streaming without Vimeo. Upload videos, auto-encode to HLS, stream via CDN. No per-view fees. Works with LearnDash, Tutor LMS & WooCommerce.
 
 == Description ==
 
@@ -21,6 +21,7 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 🎯 **Built for:**
 
 * **Course creators** on LearnDash, Tutor LMS, LifterLMS, LearnPress — replace Vimeo without rebuilding your lessons
+* **WooCommerce stores** — add fast product demo videos without slowing down your store
 * **Membership sites** that don't want YouTube recommendations pulling members away mid-lesson
 * **Agencies** managing video for multiple client sites from a single WordPress dashboard
 * **SaaS / marketing sites** that need a clean, branded, ad-free video player
@@ -103,7 +104,7 @@ Drop the shortcode or block into any LMS lesson editor. Compatible with:
 
 = Is VideoFlowEngine free? =
 
-Yes. There is a free tier — no credit card required. The free tier includes up to 10 videos, 720p adaptive HLS encoding, 100 GB/month bandwidth, and basic per-video view counts. Paid plans unlock 1080p, more videos, higher storage limits, and the full analytics suite (watch time, drop-off, device breakdown).
+Yes. Every install includes 30 free encoding minutes — no credit card required. That covers around 30 minutes of finished video. When you need more, buy a one-time credit pack: Starter (300 min), Standard (700 min), or Large (2,000 min). Credits never expire. All plans get full HD 1080p encoding, no watermark, and the full analytics suite.
 
 = Is this a real Vimeo replacement for WordPress? =
 
@@ -123,7 +124,7 @@ HLS (HTTP Live Streaming) is the adaptive streaming protocol used by Netflix and
 
 = How is VideoFlowEngine different from Vimeo? =
 
-The core difference is pricing model. Vimeo charges per-view on many plans and the bill grows with your audience. VideoFlowEngine is flat-rate — the same monthly price whether 5 or 5,000 people watch your videos. Beyond pricing: video is hosted under your domain (not Vimeo's), there are no ads or "watch on Vimeo" prompts, and analytics live inside WordPress admin rather than a separate Vimeo dashboard.
+The core difference is pricing model. Vimeo charges a monthly subscription — and the bill grows as your audience grows. VideoFlowEngine uses one-time credit packs: pay for encoding minutes once, they never expire, and there are no recurring charges or per-view fees. Beyond pricing: video is hosted under your domain (not Vimeo's), there are no ads or "watch on Vimeo" prompts, and analytics live inside WordPress admin rather than a separate Vimeo dashboard.
 
 = Do I need to set up Cloudflare R2 or any CDN myself? =
 
@@ -202,6 +203,17 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.1.0 =
+* **Credits model** — replaced monthly subscription tiers with one-time encoding-minute packs (Starter 300 min / Standard 700 min / Large 2,000 min). Credits never expire. No recurring charge.
+* **Credits balance in plugin** — Settings and Upload pages now show your current encoding-minute balance with a low-balance warning when under 30 minutes remaining.
+* **Buy Credits from within WordPress** — purchase a credit pack without leaving the admin dashboard. Stripe checkout opens in a new tab; balance updates automatically once payment completes.
+* **Minutes Used column** — the video list now shows how many encoding minutes each video consumed, calculated from its actual duration.
+* **Purchase history** — a read-only table on the Settings page lists all past credit pack purchases with date, pack name, and amount.
+* **Full HD for everyone** — removed the 720p cap on the free tier. All accounts (including free) encode to the highest resolution the source allows, up to 1080p.
+* **No watermark on free tier** — removed the watermark that previously appeared on free-tier videos.
+* **Max file size raised to 2 GB** — up from 500 MB. Client-side guard added to catch oversized files before upload starts.
+* **Max video duration: 60 minutes** — hard limit shown clearly in the upload interface. Source files longer than 60 minutes are rejected before upload.
 
 = 1.0.2 =
 * **ACF & custom theme video support** — VideoFlowEngine now streams any `<video>` tag on your site that points to an HLS `.m3u8` source, including videos output via Advanced Custom Fields, custom PHP templates, or page builder fields. No shortcode required. Hero videos, product videos, and ACF-powered video fields all get adaptive HLS streaming automatically.
