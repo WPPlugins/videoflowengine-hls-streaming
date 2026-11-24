@@ -463,6 +463,17 @@
                                     var minCell = row.querySelector('[data-field="minutes"]');
                                     if (minCell) minCell.textContent = Math.ceil(data.duration_sec / 60) + ' min';
                                 }
+                                if (data.thumbnail_url) {
+                                    var thumbCell = row.querySelector('[data-field="thumbnail"]');
+                                    if (thumbCell && thumbCell.tagName !== 'IMG') {
+                                        var img = document.createElement('img');
+                                        img.src = data.thumbnail_url;
+                                        img.alt = '';
+                                        img.setAttribute('data-field', 'thumbnail');
+                                        img.style.cssText = 'width:56px;height:32px;object-fit:cover;border-radius:4px;display:block;';
+                                        thumbCell.parentNode.replaceChild(img, thumbCell);
+                                    }
+                                }
                                 processingIds.splice(processingIds.indexOf(id), 1);
                                 maybeShowFirstReadyToast(id, hlsUrl);
                             } else if (data.status === 'failed') {

@@ -98,9 +98,14 @@
         }
 
         if (window.Hls && Hls.isSupported()) {
-            // Hero videos get a high initial bandwidth estimate so hls.js picks
-            // a high quality level from the first segment instead of ramping up from 360p.
-            var hlsConfig = hero ? { abrEwmaDefaultEstimate: 8000000, startLevel: -1 } : {};
+            // Hero videos start at the lowest rung (480p) so the first segment
+            // fetched is small — hls.js's normal ABR then measures real
+            // throughput and steps up to 720p/1080p on its own, usually within
+            // the first few segments. This also benefits looped playback:
+            // each quality level has its own segment files, so once ABR steps
+            // up, the loop restart fetches the higher-quality segment 0, not
+            // a cached low-quality one.
+            var hlsConfig = hero ? { startLevel: 0 } : {};
             var hls = new Hls(hlsConfig);
             hls.loadSource(url);
             hls.attachMedia(video);

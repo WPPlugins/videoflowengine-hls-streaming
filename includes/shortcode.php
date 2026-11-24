@@ -5,6 +5,54 @@ defined('ABSPATH') || exit;
 add_action('wp_enqueue_scripts', 'vfhls_enqueue_public_assets');
 
 /**
+ * Convert seconds to ISO 8601 duration (e.g. 90 -> "PT1M30S"), as required by
+ * schema.org VideoObject's `duration` field.
+ */
+function vfhls_iso8601_duration($seconds) {
+    $seconds = max(0, (int) round($seconds));
+    $h = intdiv($seconds, 3600);
+    $m = intdiv($seconds % 3600, 60);
+    $s = $seconds % 60;
+    return 'PT' . ($h ? $h . 'H' : '') . ($m ? $m . 'M' : '') . ($s || (!$h && !$m) ? $s . 'S' : '');
+}
+
+/**
+ * schema.org VideoObject JSON-LD for a single player instance. Lets search
+ * engines index the video itself (thumbnail, duration, upload date) — not a
+ * visible watermark, just accurate structured data that also happens to make
+ * the embedding site's video eligible for video rich results.
+ * Skipped entirely if we don't have a thumbnail yet (required field).
+ */
+function vfhls_video_schema_markup($id, $thumbnail, $content_url) {
+    if (empty($thumbnail)) return '';
+
+    $post = get_post($id);
+    if (!$post) return '';
+
+    $duration_sec = floatval(get_post_meta($id, 'vfhls_duration', true));
+    $description  = $post->post_excerpt ? $post->post_excerpt : get_the_title($id);
+    $embed_url    = get_permalink($id) ?: get_permalink();
+
+    $schema = array(
+        '@context'     => 'https://schema.org',
+        '@type'        => 'VideoObject',
+        'name'         => get_the_title($id),
+        'description'  => $description,
+        'thumbnailUrl' => array($thumbnail),
+        'uploadDate'   => get_post_time('c', true, $id),
+        'contentUrl'   => $content_url,
+    );
+    if ($duration_sec > 0) {
+        $schema['duration'] = vfhls_iso8601_duration($duration_sec);
+    }
+    if ($embed_url) {
+        $schema['embedUrl'] = $embed_url;
+    }
+
+    return '<script type="application/ld+json">' . wp_json_encode($schema) . '</script>';
+}
+
+/**
  * Enqueue the public player assets. Safe to call multiple times — wp_enqueue_script deduplicates.
  */
 function vfhls_enqueue_public_assets() {
@@ -48,6 +96,7 @@ add_shortcode('vfhls_player', function ($atts) {
     $status   = get_post_meta($id, 'vfhls_status', true);
     $progress = floatval(get_post_meta($id, 'vfhls_progress', true));
     $saved    = get_post_meta($id, 'vfhls_url', true);
+    $thumbnail = get_post_meta($id, 'vfhls_thumbnail_url', true);
 
     vfhls_enqueue_public_assets();
 
@@ -63,15 +112,23 @@ add_shortcode('vfhls_player', function ($atts) {
 
     $wrap_class = 'vfhls-player-wrap' . ($is_hero ? ' vfhls-player-wrap--hero' : '');
 
+    // Invisible attribution attribute (no visible text/link, nothing sent
+    // offsite) — lets tech-detection tools identify sites using VideoFlowEngine.
+    // On by default, but filterable so a site owner (or reviewer) can disable it.
+    $powered_by_attr = apply_filters('vfhls_add_powered_by_attr', true)
+        ? ' data-powered-by="videoflowengine"'
+        : '';
+
     ob_start();
     ?>
-    <div class="<?php echo esc_attr($wrap_class); ?>" id="vfhls-player-<?php echo esc_attr($id); ?>">
+    <div class="<?php echo esc_attr($wrap_class); ?>" id="vfhls-player-<?php echo esc_attr($id); ?>"<?php echo $powered_by_attr; ?>>
         <?php if ($status === 'ready' && $saved) : ?>
             <?php if ($is_hero) : ?>
-                <video id="vfhls-vid-<?php echo esc_attr($id); ?>" autoplay muted loop playsinline></video>
+                <video id="vfhls-vid-<?php echo esc_attr($id); ?>" autoplay muted loop playsinline<?php echo $thumbnail ? ' poster="' . esc_url($thumbnail) . '"' : ''; ?>></video>
             <?php else : ?>
-                <video id="vfhls-vid-<?php echo esc_attr($id); ?>" controls playsinline></video>
+                <video id="vfhls-vid-<?php echo esc_attr($id); ?>" controls playsinline<?php echo $thumbnail ? ' poster="' . esc_url($thumbnail) . '"' : ''; ?>></video>
             <?php endif; ?>
+            <?php echo vfhls_video_schema_markup($id, $thumbnail, $saved); ?>
         <?php elseif ($status === 'failed') : ?>
             <div class="vfhls-error">
                 <p><strong>Encoding failed.</strong></p>

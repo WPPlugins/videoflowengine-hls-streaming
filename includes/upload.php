@@ -133,6 +133,7 @@ function vfhls_upload_page() {
                 <thead>
                     <tr>
                         <th>ID</th>
+                        <th style="width:64px;">Thumbnail</th>
                         <th>Title</th>
                         <th>Status</th>
                         <th>Progress</th>
@@ -148,6 +149,7 @@ function vfhls_upload_page() {
                         $badge_class = 'vfhls-badge-' . esc_attr($status);
                         $duration_sec = floatval(get_post_meta($video->ID, 'vfhls_duration', true));
                         $minutes_used = $duration_sec > 0 ? ceil($duration_sec / 60) : null;
+                        $thumbnail_url = get_post_meta($video->ID, 'vfhls_thumbnail_url', true);
                         $delete_url = wp_nonce_url(
                             admin_url('admin.php?page=vfhls&delete_video=' . $video->ID),
                             'vfhls_delete_' . $video->ID,
@@ -156,6 +158,13 @@ function vfhls_upload_page() {
                     ?>
                         <tr data-video-id="<?php echo esc_attr($video->ID); ?>">
                             <td><?php echo esc_html($video->ID); ?></td>
+                            <td>
+                                <?php if ($thumbnail_url) : ?>
+                                    <img src="<?php echo esc_url($thumbnail_url); ?>" alt="" style="width:56px;height:32px;object-fit:cover;border-radius:4px;display:block;" data-field="thumbnail">
+                                <?php else : ?>
+                                    <span class="dashicons dashicons-format-video" style="width:56px;height:32px;line-height:32px;text-align:center;color:#c3c4c7;background:#f0f0f1;border-radius:4px;display:block;" data-field="thumbnail"></span>
+                                <?php endif; ?>
+                            </td>
                             <td>
                                 <?php echo esc_html($video->post_title); ?>
                                 <span class="vfhls-hero-badge" data-field="hero-badge" style="display:none;margin-left:6px;background:linear-gradient(135deg,#2271b1,#7C3AED);color:#fff;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:2px 7px;border-radius:10px;vertical-align:middle;">Hero</span>

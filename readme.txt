@@ -1,27 +1,26 @@
 === VideoFlowEngine HLS Streaming ===
 Contributors: videoflowengine
-Tags: hls, vimeo-alternative, tutor-hosting, learndash-hosting, lms-hosting
+Tags: video-hosting, hls, vimeo-alternative, video-streaming, video-player
 Requires at least: 5.6
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-WordPress video hosting and streaming without Vimeo. Upload videos, auto-encode to HLS, stream via CDN. No per-view fees. Works with LearnDash, Tutor LMS & WooCommerce.
+Replace Vimeo with managed WordPress video hosting. Adaptive HLS streaming, built-in analytics, no per-view fees. Works with LearnDash & Tutor LMS.
 
 == Description ==
 
 **The managed WordPress video hosting plugin — adaptive HLS streaming without the Vimeo bill.**
 
-Stop paying Vimeo to host videos on your WordPress site. VideoFlowEngine gives you upload, encoding, CDN delivery, and analytics — all built into WordPress, all on flat-rate pricing with no per-view fees.
+Stop paying Vimeo to host videos on your WordPress site. VideoFlowEngine gives you upload, encoding, CDN delivery, and analytics — all built into WordPress, with simple pay-as-you-go pricing: buy encoding minutes once, and streaming is always free (no per-view fees).
 
 Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 720p / 1080p) and stream instantly via Cloudflare CDN. Drop into any page, post, or LMS lesson with `[vfhls_player id="123"]` or the Gutenberg block. Five minutes from install to live HLS stream.
 
 🎯 **Built for:**
 
 * **Course creators** on LearnDash, Tutor LMS, LifterLMS, LearnPress — replace Vimeo without rebuilding your lessons
-* **WooCommerce stores** — add fast product demo videos without slowing down your store
 * **Membership sites** that don't want YouTube recommendations pulling members away mid-lesson
 * **Agencies** managing video for multiple client sites from a single WordPress dashboard
 * **SaaS / marketing sites** that need a clean, branded, ad-free video player
@@ -72,7 +71,7 @@ Drop the shortcode or block into any LMS lesson editor. Compatible with:
 
 ❓ **Why VideoFlowEngine instead of Vimeo?**
 
-* **No per-view charges** — flat plan pricing, never metered per play
+* **No per-view charges** — pay once per minute encoded; playback is free and never metered
 * **No ads or platform branding** — your player, your domain, your look
 * **No YouTube-style recommendations** pulling viewers out of your paid course
 * **Analytics inside WordPress** — views, watch time, drop-off without a separate dashboard
@@ -203,6 +202,12 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.1.1 =
+* **Hero videos: lighter, faster background playback** — hero/loop videos now encode with a dedicated lower-bitrate profile (480p/720p/1080p, ~half the bitrate of standard encodes) and shorter 3-second segments, so the first segment loads much faster on mobile/slow connections. Regular (non-hero) video encoding is unchanged.
+* **Hero player starts conservative, upgrades automatically** — hero playback now starts at the lowest available quality and steps up to 720p/1080p as bandwidth is confirmed, instead of forcing the highest quality (and the slowest first load) immediately.
+* **Automatic thumbnails** — every encoded video now gets a thumbnail image generated automatically. Shown in the Videos list in wp-admin, and used as the poster frame for embedded players.
+* **Video SEO (structured data)** — embedded videos now include schema.org VideoObject markup (thumbnail, duration, upload date), making them eligible for video rich results in search engines.
 
 = 1.1.0 =
 * **Credits model** — replaced monthly subscription tiers with one-time encoding-minute packs (Starter 300 min / Standard 700 min / Large 2,000 min). Credits never expire. No recurring charge.
