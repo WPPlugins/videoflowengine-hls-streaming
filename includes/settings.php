@@ -22,7 +22,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
     wp_localize_script('vfhls-admin-settings', 'VFHLS_SETTINGS', [
         'ajaxUrl'         => admin_url('admin-ajax.php'),
         'nonce'           => wp_create_nonce('vfhls_upload_nonce'),
-        'credits_minutes' => $credits_minutes,
+        // The current balance is rendered into #vfhls-credits-balance by the page; admin-settings.js reads it from there.
     ]);
 });
 

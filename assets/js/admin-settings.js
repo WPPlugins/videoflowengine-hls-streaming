@@ -78,7 +78,7 @@
         // ==============================
         var pollInterval = null;
         var pollCount = 0;
-        var lastKnownBalance = parseInt(cfg.credits_minutes || '0', 10);
+        var lastKnownBalance = parseInt((balanceEl && balanceEl.textContent) || '0', 10) || 0;
 
         function startPollingCredits() {
             pollCount = 0;

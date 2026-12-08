@@ -228,8 +228,8 @@
             var row = readyBadge.closest('tr[data-video-id]');
             if (!row) return;
             var vid = row.getAttribute('data-video-id');
-            var hlsEl = row.querySelector('.vfhls-hls-url');
-            if (vid) maybeShowFirstReadyToast(vid, hlsEl ? hlsEl.dataset.url : '');
+            var urlBtn = row.querySelector('.vfhls-copy-url-btn'); // carries the stream URL in data-url
+            if (vid) maybeShowFirstReadyToast(vid, urlBtn ? urlBtn.dataset.url : '');
         })();
 
         function buildEl(tag, opts) {
@@ -252,7 +252,7 @@
                 var table = buildEl('table', { className: 'vfhls-table' });
                 var thead = document.createElement('thead');
                 var headRow = document.createElement('tr');
-                ['ID','Title','Status','Progress','Shortcode','Minutes','Actions'].forEach(function (label) {
+                ['ID','Thumbnail','Title','Status','Progress','Shortcode','Who can watch','Minutes','Actions'].forEach(function (label) {
                     headRow.appendChild(buildEl('th', { text: label }));
                 });
                 thead.appendChild(headRow);
@@ -265,6 +265,13 @@
 
             var row = buildEl('tr', { attrs: { 'data-video-id': videoId } });
             row.appendChild(buildEl('td', { text: String(videoId) }));
+            var thumbTd = document.createElement('td');
+            thumbTd.appendChild(buildEl('span', {
+                className: 'dashicons dashicons-format-video',
+                attrs: { 'data-field': 'thumbnail' },
+                style: 'width:56px;height:32px;line-height:32px;text-align:center;color:#c3c4c7;background:#f0f0f1;border-radius:4px;display:block;'
+            }));
+            row.appendChild(thumbTd);
             row.appendChild(buildEl('td', { text: String(title) }));
 
             var statusTd = document.createElement('td');
@@ -302,6 +309,23 @@
             scWrap.appendChild(sc);
             scTd.appendChild(scWrap);
             row.appendChild(scTd);
+
+            var accessTd = document.createElement('td');
+            var accessSelect = buildEl('select', {
+                className: 'vfhls-access',
+                attrs: { 'data-video-id': videoId, 'aria-label': 'Who can watch' }
+            });
+            var choices = (window.VFHLS_UPLOAD && window.VFHLS_UPLOAD.accessOptions) || { everyone: 'Everyone' };
+            Object.keys(choices).forEach(function (value) {
+                accessSelect.appendChild(buildEl('option', { text: choices[value], attrs: { value: value } }));
+            });
+            accessTd.appendChild(accessSelect);
+            accessTd.appendChild(buildEl('span', {
+                className: 'vfhls-access-msg',
+                attrs: { 'aria-live': 'polite' },
+                style: 'display:block;font-size:12px;color:#50575e;'
+            }));
+            row.appendChild(accessTd);
 
             var minutesTd = buildEl('td', {
                 text: '—',
@@ -592,5 +616,28 @@
         }
 
         startPolling();
+    });
+})();
+
+// "Who can watch" setting on the video list.
+(function () {
+    'use strict';
+    var cfg = window.VFHLS_UPLOAD || {};
+    document.addEventListener('change', function (e) {
+        var select = e.target;
+        if (!select || !select.classList || !select.classList.contains('vfhls-access')) return;
+        var msg = select.parentNode.querySelector('.vfhls-access-msg');
+        var form = new FormData();
+        form.append('action', 'vfhls_set_access');
+        form.append('nonce', cfg.nonce);
+        form.append('video_id', select.getAttribute('data-video-id'));
+        form.append('access', select.value);
+        if (msg) msg.textContent = 'Saving...';
+        fetch(cfg.ajaxUrl, { method: 'POST', body: form })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (msg) msg.textContent = res && res.success ? 'Saved' : 'Not saved';
+            })
+            .catch(function () { if (msg) msg.textContent = 'Not saved'; });
     });
 })();

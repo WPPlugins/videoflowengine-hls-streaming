@@ -36,6 +36,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
         'toastDelaySec'           => 24 * 60 * 60, // 24h
         'settingsUrl'             => admin_url('admin.php?page=vfhls-settings'),
         'newPageUrl'              => admin_url('post-new.php?post_type=page'),
+        'accessOptions'           => vfhls_access_options(),
     ]);
 });
 
@@ -138,6 +139,7 @@ function vfhls_upload_page() {
                         <th>Status</th>
                         <th>Progress</th>
                         <th>Shortcode</th>
+                        <th>Who can watch</th>
                         <th style="min-width:80px;">Minutes</th>
                         <th style="min-width:80px;">Actions</th>
                     </tr>
@@ -197,6 +199,16 @@ function vfhls_upload_page() {
                                         <button type="button" class="button vfhls-copy-url-btn" data-url="<?php echo esc_attr($hls_url); ?>">Copy URL</button>
                                     <?php endif; ?>
                                 </div>
+                            </td>
+                            <td>
+                                <select class="vfhls-access" data-video-id="<?php echo esc_attr($video->ID); ?>" aria-label="Who can watch">
+                                    <?php
+                                    $current_access = vfhls_get_video_access($video->ID);
+                                    foreach (vfhls_access_options() as $value => $text) : ?>
+                                        <option value="<?php echo esc_attr($value); ?>" <?php selected($current_access, $value); ?>><?php echo esc_html($text); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <span class="vfhls-access-msg" aria-live="polite" style="display:block;font-size:12px;color:#50575e;"></span>
                             </td>
                             <td style="color:#1d2327;font-size:13px;min-width:80px;" data-field="minutes">
                                 <?php if ($minutes_used !== null) : ?>

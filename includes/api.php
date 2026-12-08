@@ -44,6 +44,9 @@ function vfhls_check_status() {
     if (!$post || $post->post_type !== 'vfhls_video') {
         wp_send_json_error('Invalid video ID.', 400);
     }
+    if (!vfhls_user_can_view($video_id)) {
+        wp_send_json_error('Not allowed.', 403);
+    }
 
     // Simple per-IP rate limit: 30 req / 60s. Prevents worker-scraping abuse.
     $remote_ip = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : '';

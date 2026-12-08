@@ -2,9 +2,9 @@
 Contributors: videoflowengine
 Tags: video-hosting, hls, vimeo-alternative, video-streaming, video-player
 Requires at least: 5.6
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,9 +14,9 @@ Replace Vimeo with managed WordPress video hosting. Adaptive HLS streaming, buil
 
 **The managed WordPress video hosting plugin — adaptive HLS streaming without the Vimeo bill.**
 
-Stop paying Vimeo to host videos on your WordPress site. VideoFlowEngine gives you upload, encoding, CDN delivery, and analytics — all built into WordPress, with simple pay-as-you-go pricing: buy encoding minutes once, and streaming is always free (no per-view fees).
+Stop paying Vimeo to host videos on your WordPress site. VideoFlowEngine gives you upload, encoding, CDN delivery, and analytics — all built into WordPress, with simple pay-as-you-go pricing: buy encoding minutes once, and streaming is always free (no per-view fees). Start free: every install includes 30 encoding minutes, no credit card.
 
-Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 720p / 1080p) and stream instantly via Cloudflare CDN. Drop into any page, post, or LMS lesson with `[vfhls_player id="123"]` or the Gutenberg block. Five minutes from install to live HLS stream.
+Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 720p / 1080p) and stream instantly via Cloudflare CDN. Drop into any page, post, or LMS lesson with `[vfhls_player id="123"]` (in the block editor, use the Shortcode block). Five minutes from install to live HLS stream.
 
 🎯 **Built for:**
 
@@ -30,7 +30,7 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 * Upload videos directly from the WordPress dashboard
 * Automatic multi-resolution HLS encoding — 360p, 720p, 1080p adaptive
 * Fast global delivery via Cloudflare CDN — streams like Netflix, not like a raw MP4 file
-* Drop into any page, post, or LMS lesson via shortcode or Gutenberg block
+* Drop into any page, post, or LMS lesson with a shortcode
 * Works with ACF fields — any `<video>` tag pointing to a `.m3u8` URL is auto-detected and streamed via HLS
 * Built-in analytics: views, watch time, drop-off — right inside WordPress admin
 * No ads, no external branding, no "watch on Vimeo" recommendations
@@ -41,23 +41,35 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 * Adaptive HLS streaming — quality switches automatically based on the viewer's connection
 * `[vfhls_player id="123"]` shortcode for single videos
 * `[vfhls_gallery columns="3"]` shortcode for video grids
-* Gutenberg block for the block editor
+* Works in the block editor through the built-in Shortcode block, and in the classic editor
 * Drag & drop upload with real-time encoding progress
 * Built-in analytics dashboard — views, watch time, drop-off, device breakdown
-* Free tier — no credit card required
+* Who can watch — limit each video to logged-in users or a WordPress user role
+* 30 free encoding minutes on every install — no credit card required
 
-🎬 **Hero Add-On — Instant-Play Premium Video**
+🔒 **Choose who can watch each video**
 
-Homepage hero videos, course intros, and featured testimonials should play *instantly* — no buffer wheel, no loading delay, no LCP penalty. The Hero add-on marks any one video as your Hero for full-HD instant-play delivery.
+Offer free preview lessons and keep the rest for paying students. Set "Who can watch" on any video:
 
-Use `[vfhls_player id="123" hero]` to embed it. Switch which video is your Hero anytime from Settings.
+* **Everyone** (the default)
+* **Logged-in users**
+* **A user role** — for example a "Pro Student" role created with a role plugin such as Members. Works with any membership plugin that gives members a role.
+* **Paid Memberships Pro** members or levels, if you use it
 
-* **Instant playback** — plays on first tap, no buffer wheel, even on slow mobile connections
-* **Faster page load** — adaptive HLS, no full-file pre-download before playback starts
-* **Full HD 1080p** for the designated hero video
-* **One-click switch** — reassign the Hero to a different video anytime
+Visitors without access see a locked message instead of the player. This controls who your site shows the video to; it is not DRM or piracy protection.
 
-Perfect for: homepage hero sections, course intro lessons, sales-page testimonials, product demo reels.
+🎬 **Hero & Background Video — Fast Start**
+
+Homepage hero videos, course intros, and background loops should start *quickly* — no buffer wheel, no long wait for the first frame. Add the `hero` attribute to the shortcode and the player starts at the lowest quality, then steps up automatically as your visitor's bandwidth is confirmed, instead of forcing the highest quality first.
+
+Use `[vfhls_player id="123" hero]` to embed it.
+
+* **Fast start** — begins at low quality and upgrades itself, even on slow mobile connections
+* **Adaptive HLS** — no full-file pre-download before playback starts
+* **Muted autoplay** handled for browser autoplay policies
+* **Automatic thumbnail** used as the poster frame
+
+Perfect for: homepage hero sections, course intro lessons, sales-page videos, product demo reels.
 
 🎓 **Works with your LMS:**
 
@@ -67,7 +79,7 @@ Drop the shortcode or block into any LMS lesson editor. Compatible with:
 * **Tutor LMS** — lesson video blocks, course builder
 * **LifterLMS** — lesson and course content
 * **LearnPress** — lesson content
-* Any LMS that accepts standard WordPress shortcodes or Gutenberg blocks
+* Any LMS that accepts standard WordPress shortcodes
 
 ❓ **Why VideoFlowEngine instead of Vimeo?**
 
@@ -90,7 +102,7 @@ Drop the shortcode or block into any LMS lesson editor. Compatible with:
 1. Install and activate the plugin
 2. Go to VideoFlowEngine → Settings → click **Connect to VideoFlowEngine** (a consent screen shows exactly which data is sent before you confirm)
 3. Upload from the VideoFlowEngine menu — drag & drop, then wait a few minutes for HLS encoding
-4. Paste `[vfhls_player id="123"]` into any page, post, or LMS lesson — or use the Gutenberg block
+4. Paste `[vfhls_player id="123"]` into any page, post, or LMS lesson (in the block editor, add a Shortcode block)
 
 == Installation ==
 
@@ -103,7 +115,15 @@ Drop the shortcode or block into any LMS lesson editor. Compatible with:
 
 = Is VideoFlowEngine free? =
 
-Yes. Every install includes 30 free encoding minutes — no credit card required. That covers around 30 minutes of finished video. When you need more, buy a one-time credit pack: Starter (300 min), Standard (700 min), or Large (2,000 min). Credits never expire. All plans get full HD 1080p encoding, no watermark, and the full analytics suite.
+Yes. Every install includes 30 free encoding minutes — no credit card required. That covers around 30 minutes of finished video. When you need more, buy a one-time credit pack: Starter (300 min), Standard (700 min), or Large (2,000 min). Credits never expire. Every account gets full HD 1080p encoding, no watermark, and the full analytics suite.
+
+= Can I limit a video to logged-in users or paying members? =
+
+Yes. On the VideoFlowEngine screen, set "Who can watch" for each video: Everyone, Logged-in users, or a WordPress user role. Roles work with membership plugins that give paying members a role, or you can change a user's role by hand. To create a new role such as "Pro Student", use a free role plugin such as Members. Give students their own role rather than Contributor, Author or Editor, which can also edit content. If Paid Memberships Pro is active you can also choose any member or a specific level. Visitors without access see a locked message instead of the player. This controls who your site gives the video to. It is not DRM or piracy protection: someone who is allowed to watch can still copy the stream address.
+
+= What happens when I run out of credits? =
+
+New uploads pause until you buy another pack. Videos you have already encoded keep playing, and playback never uses credits. Credits never expire.
 
 = Is this a real Vimeo replacement for WordPress? =
 
@@ -111,11 +131,11 @@ Yes. VideoFlowEngine covers the full Vimeo workflow — upload, encode, embed, a
 
 = Will this work with LearnDash? =
 
-Yes. Add `[vfhls_player id="123"]` or the VideoFlowEngine Gutenberg block to any LearnDash lesson, topic, or quiz — the same way you'd add any WordPress content block. The player works in Focus Mode and alongside LearnDash's quiz and certificate triggers. Full setup guide on our website.
+Yes. Add `[vfhls_player id="123"]` to any LearnDash lesson, topic, or quiz, using a Shortcode block in the block editor. The player works in Focus Mode and alongside LearnDash's quiz and certificate triggers. Full setup guide on our website.
 
 = Will this work with Tutor LMS, LifterLMS, or LearnPress? =
 
-Yes — any LMS that accepts standard WordPress shortcodes or Gutenberg blocks works with VideoFlowEngine. That covers Tutor LMS, LifterLMS, LearnPress, WP Courseware, and most others on the market.
+Yes — any LMS that accepts standard WordPress shortcodes works with VideoFlowEngine. That covers Tutor LMS, LifterLMS, LearnPress, WP Courseware, and most others on the market.
 
 = What is HLS streaming and why does it matter? =
 
@@ -151,27 +171,27 @@ Yes. If your theme outputs a `<video>` tag with a `.m3u8` URL — for example vi
 
 = Does this work in Elementor, Beaver Builder, Bricks, or other page builders? =
 
-Yes. Any page builder that renders WordPress shortcodes or Gutenberg blocks will display the VideoFlowEngine player — including Elementor, Beaver Builder, Bricks, Divi, GeneratePress, Astra, and Kadence.
+Yes. Any page builder that renders WordPress shortcodes will display the VideoFlowEngine player — including Elementor, Beaver Builder, Bricks, Divi, GeneratePress, Astra, and Kadence.
 
-= What is the Hero add-on? =
+= What is the hero attribute? =
 
-The Hero add-on lets you designate one video as the "Hero" on your site. It gets full-HD 1080p encoding and an instant-play player optimised for homepage hero sections, course intros, and sales-page testimonials. Activate in VideoFlowEngine → Settings and embed with `[vfhls_player id="123" hero]`. The Hero can be reassigned to any other video at any time (24-hour cooldown between switches).
+Adding `hero` to the shortcode — `[vfhls_player id="123" hero]` — switches the player to a fast-start mode meant for homepage hero sections, course intros, and sales-page videos. It begins at the lowest quality and steps up automatically as bandwidth is confirmed.
 
 = Can my homepage hero video autoplay silently? =
 
-Yes. The Hero player handles browser autoplay policies — muted-autoplay-then-unmute is supported out of the box. Use `[vfhls_player id="123" hero]` on your homepage.
+Yes. The player handles browser autoplay policies — muted autoplay is supported out of the box. Use `[vfhls_player id="123" hero]` on your homepage.
 
-= Can I switch which video is my hero? =
+= Which videos use hero mode? =
 
-Yes. Go to VideoFlowEngine → Settings → Hero card → Change video. The new video re-encodes to the hero stream in a few minutes; the previous one reverts to your plan's standard encoding.
+Any video you embed with the `hero` attribute. Remove the attribute to go back to the standard player.
 
 == Screenshots ==
 
 1. Video analytics dashboard — per-video views, watch time, and drop-off right inside WordPress admin
 2. Drag & drop upload from the WordPress dashboard — files upload directly to cloud storage while the admin screen shows real-time encoding progress
-3. HLS video player embedded inside a LearnDash lesson via the Gutenberg block
-4. Plugin Settings — connect your site, manage the Hero video assignment, and toggle visitor analytics in one screen
-5. Hero add-on player — instant-play full-HD video for homepage hero sections, no buffer wheel even on mobile
+3. HLS video player embedded inside a LearnDash lesson
+4. Plugin Settings — connect your site, see your credit balance, buy credits, and toggle visitor analytics in one screen
+5. Hero-mode player — fast-start video for homepage hero sections, no buffer wheel even on mobile
 
 == External Services ==
 
@@ -202,6 +222,11 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.1.2 =
+* **Who can watch** — limit each video to logged-in users or a WordPress user role (or Paid Memberships Pro members and levels).
+* Fix: the "video is ready" banner showed an empty HLS URL after reloading the page.
+* Fix: rows added right after an upload had misaligned columns. Applies to the player, the gallery and the public status request.
 
 = 1.1.1 =
 * **Hero videos: lighter, faster background playback** — hero/loop videos now encode with a dedicated lower-bitrate profile (480p/720p/1080p, ~half the bitrate of standard encodes) and shorter 3-second segments, so the first segment loads much faster on mobile/slow connections. Regular (non-hero) video encoding is unchanged.
@@ -242,7 +267,7 @@ No data leaves your site until the admin explicitly connects via Settings. Visit
 * Direct-to-cloud uploads via pre-signed URLs (no server-side transcoding, no PHP upload limits)
 * Adaptive HLS encoding to 360p, 720p, and 1080p with automatic quality switching
 * Drag & drop upload interface with real-time encoding progress in WordPress admin
-* `[vfhls_player id="123"]` shortcode, `[vfhls_gallery]` shortcode, and Gutenberg block
+* `[vfhls_player id="123"]` shortcode and `[vfhls_gallery]` shortcode
 * Built-in analytics: views, watch time, drop-off, device breakdown
 * Visitor analytics opt-in — disabled by default, toggled from Settings
 * Free tier — no credit card required

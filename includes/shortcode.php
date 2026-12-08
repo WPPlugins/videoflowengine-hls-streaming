@@ -93,6 +93,14 @@ add_shortcode('vfhls_player', function ($atts) {
         }
     }
 
+    if (!vfhls_user_can_view($id)) {
+        return vfhls_locked_markup($id);
+    }
+    $restricted = vfhls_is_restricted($id);
+    if ($restricted) {
+        vfhls_do_not_cache();
+    }
+
     $status   = get_post_meta($id, 'vfhls_status', true);
     $progress = floatval(get_post_meta($id, 'vfhls_progress', true));
     $saved    = get_post_meta($id, 'vfhls_url', true);
@@ -128,7 +136,7 @@ add_shortcode('vfhls_player', function ($atts) {
             <?php else : ?>
                 <video id="vfhls-vid-<?php echo esc_attr($id); ?>" controls playsinline<?php echo $thumbnail ? ' poster="' . esc_url($thumbnail) . '"' : ''; ?>></video>
             <?php endif; ?>
-            <?php echo vfhls_video_schema_markup($id, $thumbnail, $saved); ?>
+            <?php if (!$restricted) { echo vfhls_video_schema_markup($id, $thumbnail, $saved); } ?>
         <?php elseif ($status === 'failed') : ?>
             <div class="vfhls-error">
                 <p><strong>Encoding failed.</strong></p>
@@ -169,7 +177,12 @@ add_shortcode('vfhls_gallery', function ($atts) {
         $status = get_post_meta($video->ID, 'vfhls_status', true);
         $url    = get_post_meta($video->ID, 'vfhls_url', true);
         if ($status === 'ready' && $url) {
-            $ready[] = ['post' => $video, 'url' => $url];
+            $allowed = vfhls_user_can_view($video->ID);
+            if ($allowed && vfhls_is_restricted($video->ID)) {
+                vfhls_do_not_cache();
+            }
+            // Locked videos carry no URL at all.
+            $ready[] = ['post' => $video, 'url' => $allowed ? $url : ''];
         }
     }
 
@@ -186,6 +199,15 @@ add_shortcode('vfhls_gallery', function ($atts) {
             $video  = $item['post'];
             $url    = $item['url'];
             $vid_el = 'vfhls-gal-' . $video->ID;
+            if ($url === '') :
+        ?>
+            <div class="vfhls-gallery-item">
+                <?php echo vfhls_locked_markup($video->ID); ?>
+                <div class="vfhls-gallery-title"><?php echo esc_html($video->post_title); ?></div>
+            </div>
+        <?php
+                continue;
+            endif;
             wp_add_inline_script(
                 'vfhls-public',
                 'window.VFHLS && VFHLS.initGalleryItem(' . wp_json_encode(array(
