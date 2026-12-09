@@ -70,7 +70,38 @@
         return refreshPromise;
     }
 
+    // hls.js is large, so it is fetched only when a VideoFlowEngine video needs it.
+    var hlsPromise = null;
+    function loadHls() {
+        if (window.Hls) return Promise.resolve();
+        if (hlsPromise) return hlsPromise;
+        hlsPromise = new Promise(function (resolve, reject) {
+            var script = document.createElement('script');
+            script.src = data.hlsUrl;
+            script.onload = resolve;
+            script.onerror = function () { hlsPromise = null; reject(); };
+            document.head.appendChild(script);
+        });
+        return hlsPromise;
+    }
+
     function attachHls(video, url, onQuality, videoId, hero) {
+        // Browsers without Media Source Extensions (older iPhones) can only play
+        // HLS themselves, so hls.js would be useless there.
+        var canUseHlsJs = !!(window.MediaSource || window.ManagedMediaSource);
+        if (canUseHlsJs && !window.Hls) {
+            loadHls().then(function () {
+                startPlayback(video, url, onQuality, videoId, hero);
+            }, function () {
+                // The library failed to load: try the browser's own HLS support.
+                video.src = url;
+            });
+            return;
+        }
+        startPlayback(video, url, onQuality, videoId, hero);
+    }
+
+    function startPlayback(video, url, onQuality, videoId, hero) {
         var retriedOnce = false;
 
         function rebuildWithFreshUrl() {
@@ -235,25 +266,57 @@
         attachHls(video, opts.url, tracker.quality, videoId);
     };
 
-    // Auto-attach HLS to any <video> on the page whose src ends in .m3u8.
-    // Extracts VFE video ID from the R2 URL so analytics/heartbeat fire normally.
-    // Skips videos already managed by the VFE shortcode player.
-    document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('video').forEach(function (video) {
-            if (video.closest('[id^="vfhls-player-"]')) return;
+    // Videos placed by a theme, ACF field or page builder: attach only to streams
+    // that VideoFlowEngine serves. Other videos are left completely alone.
+    var streamHosts = data.streamHosts || [];
 
-            var src = video.src || '';
-            if (!src && video.querySelector('source')) {
-                src = video.querySelector('source').src || '';
-            }
-            if (!src.endsWith('.m3u8')) return;
+    function vfeSource(video) {
+        var src = video.getAttribute('src') || '';
+        if (!src) {
+            var source = video.querySelector('source');
+            src = source ? source.getAttribute('src') || '' : '';
+        }
+        if (src.indexOf('.m3u8') === -1) return '';
+        try {
+            var url = new URL(src, window.location.href);
+            var ours = streamHosts.indexOf(url.hostname) !== -1;
+            return ours && /\.m3u8$/.test(url.pathname) ? url.href : '';
+        } catch (e) {
+            return '';
+        }
+    }
 
-            var idMatch = src.match(/\/processed\/(\d+)\/index\.m3u8/);
-            var videoId = idMatch ? parseInt(idMatch[1], 10) : 0;
+    function adopt(video) {
+        if (video.closest('[id^="vfhls-player-"], .vfhls-gallery')) return; // shortcode players
+        var src = vfeSource(video);
+        if (!src || video.getAttribute('data-vfhls-src') === src) return;
+        video.setAttribute('data-vfhls-src', src);
 
-            var isHero = video.loop;
-            var tracker = videoId ? trackPlayer(video, videoId) : { quality: function () {} };
-            attachHls(video, src, tracker.quality, videoId, isHero);
-        });
-    });
+        var idMatch = src.match(/\/processed\/(\d+)\/index\.m3u8/);
+        var videoId = idMatch ? parseInt(idMatch[1], 10) : 0;
+        var tracker = videoId ? trackPlayer(video, videoId) : { quality: function () {} };
+        attachHls(video, src, tracker.quality, videoId, video.loop);
+    }
+
+    function scan(node) {
+        if (!node || node.nodeType !== 1) return;
+        if (node.tagName === 'VIDEO') adopt(node);
+        else if (node.tagName === 'SOURCE' && node.parentNode && node.parentNode.tagName === 'VIDEO') adopt(node.parentNode);
+        else Array.prototype.forEach.call(node.querySelectorAll('video'), adopt);
+    }
+
+    function start() {
+        scan(document.body);
+        if (!window.MutationObserver) return;
+        // Page builders often add or fill in a video after the page has loaded.
+        new MutationObserver(function (changes) {
+            changes.forEach(function (change) {
+                if (change.type === 'attributes') scan(change.target);
+                else Array.prototype.forEach.call(change.addedNodes, scan);
+            });
+        }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
 })();

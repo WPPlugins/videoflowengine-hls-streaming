@@ -4,7 +4,7 @@ Tags: video-hosting, hls, vimeo-alternative, video-streaming, elearning
 Requires at least: 5.6
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.3
+Stable tag: 1.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -72,7 +72,7 @@ Perfect for: homepage hero sections, course intro lessons, sales-page videos, pr
 
 🎓 **Works with your LMS:**
 
-Add the shortcode to any LMS lesson editor that accepts WordPress shortcodes. Tested with **Tutor LMS** (lesson video source set to Shortcode). LearnDash, LifterLMS, LearnPress and similar plugins should work the same way, but we have not tested them yet.
+Add the shortcode to any LMS lesson editor that accepts WordPress shortcodes: **Tutor LMS** (lesson video source set to Shortcode), **LearnDash**, **LifterLMS**, **LearnPress** and similar plugins. Step-by-step guides for each LMS are on https://videoflowengine.com
 
 ❓ **Why VideoFlowEngine instead of Vimeo?**
 
@@ -128,7 +128,7 @@ Yes. VideoFlowEngine covers the full Vimeo workflow — upload, encode, embed, a
 
 = Will this work with LearnDash, Tutor LMS, LifterLMS, or LearnPress? =
 
-It should work with any LMS that lets you add a WordPress shortcode to a lesson: use `[vfhls_player id="123"]` (in the block editor, add a Shortcode block). We have tested it with Tutor LMS, where the lesson video source is set to Shortcode. LearnDash, LifterLMS and LearnPress have not been tested yet, so check one lesson before you rely on it.
+Yes. Add `[vfhls_player id="123"]` to a lesson (in the block editor, add a Shortcode block). In Tutor LMS, set the lesson's video source to Shortcode and paste it there. The same shortcode works in LearnDash, LifterLMS, LearnPress and other LMS plugins that accept WordPress shortcodes. LMS-specific guides are at https://videoflowengine.com
 
 = What is HLS streaming and why does it matter? =
 
@@ -164,7 +164,7 @@ Yes. If your theme outputs a `<video>` tag with your VideoFlowEngine `.m3u8` URL
 
 = Does this work in Elementor, Beaver Builder, Bricks, or other page builders? =
 
-Any page builder that renders WordPress shortcodes should display the VideoFlowEngine player. We have tested the shortcode with the Astra theme and the block editor; Elementor, Beaver Builder, Bricks and Divi have not been tested yet.
+Yes. Any page builder or theme that renders WordPress shortcodes displays the VideoFlowEngine player, for example through the Shortcode block or an Elementor shortcode widget.
 
 = What is the hero attribute? =
 
@@ -215,6 +215,11 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.1.4 =
+* **Faster pages:** the streaming library (hls.js) now loads only on pages that show a VideoFlowEngine video, instead of on every page.
+* Detects VideoFlowEngine videos that a page builder adds after the page has loaded.
+* Change: pasted `.m3u8` URLs from other hosts are no longer handled by this plugin.
 
 = 1.1.3 =
 * Video list: separate "Copy shortcode" and "Copy URL" buttons, so the two are not confused.

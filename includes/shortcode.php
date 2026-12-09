@@ -1,7 +1,8 @@
 <?php
 defined('ABSPATH') || exit;
 
-// Load public assets globally so hls.js auto-attaches to any <video src="*.m3u8"> on any page.
+// public.js is small and loads everywhere so it can spot VideoFlowEngine videos in themes and page builders.
+// The large hls.js library is NOT enqueued: public.js fetches it only when such a video is on the page.
 add_action('wp_enqueue_scripts', 'vfhls_enqueue_public_assets');
 
 /**
@@ -58,8 +59,7 @@ function vfhls_video_schema_markup($id, $thumbnail, $content_url) {
 function vfhls_enqueue_public_assets() {
     $base = plugin_dir_url(dirname(__FILE__));
     wp_enqueue_style('vfhls-public', $base . 'assets/css/public.css', array(), VFHLS_VERSION);
-    wp_enqueue_script('vfhls-hlsjs', $base . 'assets/js/hls.min.js', array(), VFHLS_VERSION, true);
-    wp_enqueue_script('vfhls-public', $base . 'assets/js/public.js', array('vfhls-hlsjs'), VFHLS_VERSION, true);
+    wp_enqueue_script('vfhls-public', $base . 'assets/js/public.js', array(), VFHLS_VERSION, true);
 
     // Shared data (same on every page). Emitted once per request.
     static $printed = false;
@@ -68,6 +68,12 @@ function vfhls_enqueue_public_assets() {
             'workerUrl'        => vfhls_worker_url(),
             'ajaxUrl'          => admin_url('admin-ajax.php'),
             'analyticsEnabled' => get_option('vfhls_analytics_enabled', '0') === '1',
+            'hlsUrl'           => $base . 'assets/js/hls.min.js?ver=' . VFHLS_VERSION,
+            // Hosts that serve VideoFlowEngine streams; used to recognise pasted URLs.
+            'streamHosts'      => apply_filters('vfhls_stream_hosts', array(
+                'pub-903df779eda44b0794a93cde3435f07a.r2.dev',
+                'cdn.videoflowengine.com',
+            )),
         )) . ';';
         wp_add_inline_script('vfhls-public', $boot, 'before');
         $printed = true;
