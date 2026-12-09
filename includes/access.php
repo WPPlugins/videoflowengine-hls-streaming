@@ -85,7 +85,10 @@ function vfhls_locked_markup($video_id) {
         $label   = 'View membership options';
     } elseif (!is_user_logged_in()) {
         $message = 'Log in to watch this video.';
-        $link    = wp_login_url(get_permalink());
+        // Come back to the page the visitor is on. A lesson's own permalink is not always where it is shown
+        // (LearnPress, for example, serves lessons only under their course).
+        $here    = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(home_url(wp_unslash($_SERVER['REQUEST_URI']))) : '';
+        $link    = wp_login_url($here ? $here : get_permalink());
         $label   = 'Log in';
     } else {
         $message = 'You do not have access to this video.';

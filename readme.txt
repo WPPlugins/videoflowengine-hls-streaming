@@ -2,9 +2,9 @@
 Contributors: videoflowengine
 Tags: video-hosting, hls, vimeo-alternative, video-streaming, elearning
 Requires at least: 5.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 
 🎯 **Built for:**
 
-* **Course creators** on Tutor LMS and other LMS plugins that accept shortcodes — replace Vimeo without rebuilding your lessons
+* **Course creators** on Tutor LMS, LifterLMS, Sensei LMS, LearnPress and other LMS plugins that accept shortcodes — replace Vimeo without rebuilding your lessons
 * **Membership sites** that don't want YouTube recommendations pulling members away mid-lesson
 * **Agencies** managing video for multiple client sites from a single WordPress dashboard
 * **SaaS / marketing sites** that need a clean, branded, ad-free video player
@@ -72,7 +72,11 @@ Perfect for: homepage hero sections, course intro lessons, sales-page videos, pr
 
 🎓 **Works with your LMS:**
 
-Add the shortcode to any LMS lesson editor that accepts WordPress shortcodes: **Tutor LMS** (lesson video source set to Shortcode), **LearnDash**, **LifterLMS**, **LearnPress** and similar plugins. Step-by-step guides for each LMS are on https://videoflowengine.com
+Add the shortcode to any LMS lesson editor that accepts WordPress shortcodes: **Tutor LMS** (lesson video source set to Shortcode), **LearnDash**, **LifterLMS**, **Sensei LMS**, **LearnPress** and similar plugins.
+
+Free starter courses with a live demo you can try in your browser: Tutor LMS, LifterLMS, Sensei LMS and LearnPress. See https://videoflowengine.com/course-starter
+
+Step-by-step guides for each LMS are on https://videoflowengine.com
 
 ❓ **Why VideoFlowEngine instead of Vimeo?**
 
@@ -126,9 +130,9 @@ New uploads pause until you buy another pack. Videos you have already encoded ke
 
 Yes. VideoFlowEngine covers the full Vimeo workflow — upload, encode, embed, analytics — with managed cloud hosting and WordPress-native embeds. There are no per-view fees and no external player branding. To switch: download your source files from Vimeo (Settings → Distribution → Video File Download), re-upload to VideoFlowEngine, and swap the embed code. Most sites migrate in under an hour.
 
-= Will this work with LearnDash, Tutor LMS, LifterLMS, or LearnPress? =
+= Will this work with LearnDash, Tutor LMS, LifterLMS, Sensei LMS, or LearnPress? =
 
-Yes. Add `[vfhls_player id="123"]` to a lesson (in the block editor, add a Shortcode block). In Tutor LMS, set the lesson's video source to Shortcode and paste it there. The same shortcode works in LearnDash, LifterLMS, LearnPress and other LMS plugins that accept WordPress shortcodes. LMS-specific guides are at https://videoflowengine.com
+Yes. Add `[vfhls_player id="123"]` to a lesson (in the block editor, add a Shortcode block). In Tutor LMS, set the lesson's video source to Shortcode and paste it there. The same shortcode works in LearnDash, LifterLMS, Sensei LMS, LearnPress and other LMS plugins that accept WordPress shortcodes. Free starter courses for Tutor LMS, LifterLMS, Sensei LMS and LearnPress are at https://videoflowengine.com/course-starter, and LMS-specific guides are at https://videoflowengine.com
 
 = What is HLS streaming and why does it matter? =
 
@@ -215,6 +219,10 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.1.5 =
+* Fix: the "Log in" link on a locked video now brings you back to the page you were on. It could send LearnPress students to a page that did not exist.
+* Tested with WordPress 7.2.
 
 = 1.1.4 =
 * **Faster pages:** the streaming library (hls.js) now loads only on pages that show a VideoFlowEngine video, instead of on every page.
