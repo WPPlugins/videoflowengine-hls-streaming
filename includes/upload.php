@@ -138,7 +138,7 @@ function vfhls_upload_page() {
                         <th>Title</th>
                         <th>Status</th>
                         <th>Progress</th>
-                        <th>Shortcode</th>
+                        <th>Embed</th>
                         <th>Who can watch</th>
                         <th style="min-width:80px;">Minutes</th>
                         <th style="min-width:80px;">Actions</th>
@@ -192,11 +192,11 @@ function vfhls_upload_page() {
                             </td>
                             <td>
                                 <div class="vfhls-shortcode-wrap">
-                                    <span class="vfhls-shortcode" title="Click to copy">[vfhls_player id="<?php echo esc_attr($video->ID); ?>"]</span>
+                                    <button type="button" class="button vfhls-btn vfhls-copy-shortcode-btn" data-shortcode='[vfhls_player id="<?php echo esc_attr($video->ID); ?>"]' title="For pages and lessons. Keeps &quot;Who can watch&quot;.">Copy shortcode</button>
                                     <?php
                                     $hls_url = get_post_meta($video->ID, 'vfhls_url', true);
                                     if ($status === 'ready' && $hls_url) : ?>
-                                        <button type="button" class="button vfhls-copy-url-btn" data-url="<?php echo esc_attr($hls_url); ?>">Copy URL</button>
+                                        <button type="button" class="button vfhls-btn vfhls-copy-url-btn" data-url="<?php echo esc_attr($hls_url); ?>" title="Raw stream address. Anyone with it can watch.">Copy URL</button>
                                     <?php endif; ?>
                                 </div>
                             </td>
@@ -218,6 +218,7 @@ function vfhls_upload_page() {
                                 <?php endif; ?>
                             </td>
                             <td>
+                                <div class="vfhls-actions">
                                 <?php if ($status === 'failed') :
                                     $retry_url = wp_nonce_url(
                                         admin_url('admin.php?page=vfhls&retry_video=' . $video->ID),
@@ -225,13 +226,14 @@ function vfhls_upload_page() {
                                         'vfhls_retry_nonce'
                                     );
                                 ?>
-                                    <a href="<?php echo esc_url($retry_url); ?>" style="color:#2271b1;text-decoration:none;margin-right:8px;">Retry</a>
+                                    <a href="<?php echo esc_url($retry_url); ?>" class="button vfhls-btn">Retry</a>
                                 <?php endif; ?>
                                 <a href="<?php echo esc_url($delete_url); ?>"
-                                   class="vfhls-delete-link"
+                                   class="button vfhls-btn vfhls-delete-link"
                                    data-vfhls-confirm="Delete this video and its files?">
                                     Delete
                                 </a>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>

@@ -10,6 +10,28 @@
     background: #000;
     display: block;
 }
+/* Tutor LMS lesson video: its 16:9 box already sizes the player, so drop our
+   width cap and margins, and give the box the same space on all four sides. */
+.tutor-video-player:has(.vfhls-player-wrap),
+.tutor-video-player:has(.vfhls-locked) {
+    padding: 16px;
+}
+.tutor-ratio > .vfhls-player-wrap,
+.tutor-ratio > .vfhls-locked {
+    max-width: none;
+    margin: 0;
+}
+.tutor-ratio > .vfhls-player-wrap video {
+    height: 100%;
+    object-fit: contain;
+}
+.tutor-ratio > .vfhls-locked {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
 /* Hero mode — full-width, cover-fit, no border radius, no max-width. */
 .vfhls-player-wrap--hero {
     max-width: 100%;

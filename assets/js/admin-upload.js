@@ -252,7 +252,7 @@
                 var table = buildEl('table', { className: 'vfhls-table' });
                 var thead = document.createElement('thead');
                 var headRow = document.createElement('tr');
-                ['ID','Thumbnail','Title','Status','Progress','Shortcode','Who can watch','Minutes','Actions'].forEach(function (label) {
+                ['ID','Thumbnail','Title','Status','Progress','Embed','Who can watch','Minutes','Actions'].forEach(function (label) {
                     headRow.appendChild(buildEl('th', { text: label }));
                 });
                 thead.appendChild(headRow);
@@ -300,10 +300,14 @@
             var scTd = document.createElement('td');
             var scWrap = document.createElement('div');
             scWrap.className = 'vfhls-shortcode-wrap';
-            var sc = buildEl('span', {
-                className: 'vfhls-shortcode',
-                text: '[vfhls_player id="' + videoId + '"]',
-                attrs: { title: 'Click to copy' }
+            var sc = buildEl('button', {
+                className: 'button vfhls-btn vfhls-copy-shortcode-btn',
+                text: 'Copy shortcode',
+                attrs: {
+                    type: 'button',
+                    'data-shortcode': '[vfhls_player id="' + videoId + '"]',
+                    title: 'For pages and lessons. Keeps "Who can watch".'
+                }
             });
             sc.addEventListener('click', function () { copyShortcode(sc); });
             scWrap.appendChild(sc);
@@ -337,7 +341,7 @@
             var actionsTd = document.createElement('td');
             var del = document.createElement('a');
             del.href = '#';
-            del.className = 'vfhls-delete-link';
+            del.className = 'button vfhls-btn vfhls-delete-link';
             del.textContent = 'Delete';
             del.setAttribute('data-video-id', String(videoId));
             del.addEventListener('click', function (e) {
@@ -386,18 +390,16 @@
             }
         }
 
-        function copyShortcode(el) {
-            var text = el.textContent.trim();
-            el.classList.add('copied');
-            copyText(text, el, text);
-            setTimeout(function () { el.classList.remove('copied'); }, 1200);
+        function copyShortcode(btn) {
+            copyText(btn.dataset.shortcode, btn, 'Copy shortcode');
         }
 
         function makeCopyUrlBtn(url) {
             var btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'button vfhls-copy-url-btn';
+            btn.className = 'button vfhls-btn vfhls-copy-url-btn';
             btn.textContent = 'Copy URL';
+            btn.title = 'Raw stream address. Anyone with it can watch.';
             btn.dataset.url = url;
             btn.addEventListener('click', function () {
                 copyText(url, btn, 'Copy URL');
@@ -413,7 +415,7 @@
             wrap.appendChild(makeCopyUrlBtn(url));
         }
 
-        document.querySelectorAll('.vfhls-shortcode').forEach(function (el) {
+        document.querySelectorAll('.vfhls-copy-shortcode-btn').forEach(function (el) {
             el.addEventListener('click', function () { copyShortcode(el); });
         });
 

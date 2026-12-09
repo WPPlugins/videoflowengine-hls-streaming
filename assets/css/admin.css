@@ -94,35 +94,47 @@
     margin-top: 3px;
 }
 
-.vfhls-shortcode-wrap {
+.vfhls-shortcode-wrap,
+.vfhls-actions {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-}
-.vfhls-shortcode {
-    font-family: monospace;
-    font-size: 12px;
-    background: #f0f0f1;
-    padding: 4px 8px;
-    border-radius: 4px;
-    cursor: pointer;
-    border: 1px solid #dcdcde;
-    transition: background 0.2s;
-    display: inline-block;
-    line-height: 1.6;
-}
-.vfhls-shortcode:hover { background: #e0e0e0; }
-.vfhls-shortcode.copied { background: #d4edda; border-color: #a3cfbb; }
-.vfhls-copy-url-btn.button {
-    font-size: 12px;
-    padding: 3px 10px;
-    line-height: 1.6;
-    height: auto;
-    min-height: 0;
+    gap: 8px;
 }
 
-.vfhls-delete-link { color: #b32d2e; text-decoration: none; }
-.vfhls-delete-link:hover { color: #a00; text-decoration: underline; }
+/* Every control in the video list shares one size. */
+.vfhls-table .button.vfhls-btn {
+    box-sizing: border-box;
+    width: 128px;
+    height: 32px;
+    min-height: 32px;
+    margin: 0;
+    padding: 0 10px;
+    font-size: 13px;
+    line-height: 30px;
+    text-align: center;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.vfhls-table select.vfhls-access {
+    box-sizing: border-box;
+    width: 180px;
+    height: 32px;
+    min-height: 32px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 30px;
+}
+.vfhls-table .button.vfhls-btn.vfhls-delete-link {
+    color: #b32d2e;
+    border-color: #b32d2e;
+    background: #fff;
+}
+.vfhls-table .button.vfhls-btn.vfhls-delete-link:hover,
+.vfhls-table .button.vfhls-btn.vfhls-delete-link:focus {
+    color: #fff;
+    border-color: #b32d2e;
+    background: #b32d2e;
+}
 
 .vfhls-empty-state {
     text-align: center;

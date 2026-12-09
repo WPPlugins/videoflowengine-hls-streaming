@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /*
 Plugin Name: VideoFlowEngine HLS Streaming
 Description: Upload and stream videos using VideoFlowEngine cloud services for encoding, storage, streaming, and analytics. Uses external infrastructure for video processing and CDN delivery.
-Version: 1.1.2
+Version: 1.1.3
 Author: VideoFlowEngine
 Author URI: https://videoflowengine.com
 License: GPLv2 or later
@@ -14,7 +14,7 @@ Text Domain: video-streaming-hls-player-videoflowengine
 */
 
 define('VFHLS_WORKER_URL', 'https://api.videoflowengine.com');
-define('VFHLS_VERSION', '1.1.2');
+define('VFHLS_VERSION', '1.1.3');
 
 require_once plugin_dir_path(__FILE__) . 'includes/post-type.php';
 require_once plugin_dir_path(__FILE__) . 'includes/access.php';
@@ -68,8 +68,13 @@ add_action('wp_ajax_vfhls_dismiss_review', 'vfhls_dismiss_review');
 function vfhls_review_notice() {
     if (get_option('vfhls_review_dismissed')) return;
 
-    $upload_count = wp_count_posts('vfhls_video');
-    $total = isset($upload_count->publish) ? $upload_count->publish : 0;
+    // Count real uploads only (they have a source file), not imported or sample videos.
+    $total = count(get_posts([
+        'post_type'   => 'vfhls_video',
+        'numberposts' => 3,
+        'fields'      => 'ids',
+        'meta_key'    => 'vfhls_file_key',
+    ]));
 
     if ($total < 3) return;
 
@@ -85,7 +90,7 @@ function vfhls_review_notice() {
     ?>
     <div class="notice notice-info is-dismissible" id="vfhls-review-notice" style="padding:12px 16px;">
         <p style="font-size:14px;">
-            <strong>Enjoying VideoFlowEngine?</strong> You've uploaded <?php echo intval($total); ?> videos!
+            <strong>Enjoying VideoFlowEngine?</strong> You've uploaded a few videos!
             If you find the plugin useful, please consider leaving a review. It helps us grow and improve.
         </p>
         <p>
