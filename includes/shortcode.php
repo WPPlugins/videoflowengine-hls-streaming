@@ -68,6 +68,8 @@ function vfhls_enqueue_public_assets() {
             'workerUrl'        => vfhls_worker_url(),
             'ajaxUrl'          => admin_url('admin-ajax.php'),
             'analyticsEnabled' => get_option('vfhls_analytics_enabled', '0') === '1',
+            // When true, players ask this site for a playback link before starting (see includes/protection.php).
+            'protected'        => in_array(get_option('vfhls_protect_mode', 'off'), array('log', 'enforce'), true),
             'hlsUrl'           => $base . 'assets/js/hls.min.js?ver=' . VFHLS_VERSION,
             // Hosts that serve VideoFlowEngine streams; used to recognise pasted URLs.
             'streamHosts'      => apply_filters('vfhls_stream_hosts', array(

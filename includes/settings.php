@@ -205,6 +205,8 @@ function vfhls_settings_page() {
             <?php submit_button(); ?>
         </form>
 
+        <?php vfhls_render_protection_section(); ?>
+
         <?php if (!empty($api_key)) : ?>
         <hr style="margin:24px 0;" />
 
@@ -250,7 +252,7 @@ function vfhls_settings_page() {
                 <button type="button" class="button button-primary vfhls-buy-btn" data-pack="large" style="margin-top:10px;width:100%;">Buy</button>
             </div>
         </div>
-        <p style="font-size:12px;color:#646970;margin:0 0 24px;">Credits never expire. Packs stack — balances add up.</p>
+        <p style="font-size:12px;color:#646970;margin:0 0 24px;">Buy opens a secure Stripe checkout in a new tab. After payment the minutes are added to this site automatically. Credits never expire. Packs stack — balances add up.</p>
 
         <!-- Purchase history -->
         <h3 style="margin:0 0 10px;">Purchase History</h3>

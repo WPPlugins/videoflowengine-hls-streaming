@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /*
 Plugin Name: VideoFlowEngine HLS Streaming
 Description: Upload and stream videos using VideoFlowEngine cloud services for encoding, storage, streaming, and analytics. Uses external infrastructure for video processing and CDN delivery.
-Version: 1.1.5
+Version: 1.1.6
 Author: VideoFlowEngine
 Author URI: https://videoflowengine.com
 License: GPLv2 or later
@@ -14,10 +14,11 @@ Text Domain: video-streaming-hls-player-videoflowengine
 */
 
 define('VFHLS_WORKER_URL', 'https://api.videoflowengine.com');
-define('VFHLS_VERSION', '1.1.5');
+define('VFHLS_VERSION', '1.1.6');
 
 require_once plugin_dir_path(__FILE__) . 'includes/post-type.php';
 require_once plugin_dir_path(__FILE__) . 'includes/access.php';
+require_once plugin_dir_path(__FILE__) . 'includes/protection.php';
 require_once plugin_dir_path(__FILE__) . 'includes/upload.php';
 require_once plugin_dir_path(__FILE__) . 'includes/encoder.php';
 require_once plugin_dir_path(__FILE__) . 'includes/api.php';
@@ -131,11 +132,10 @@ function vfhls_uninstall() {
 }
 
 /**
- * Refresh cached vfhls_url post_meta from the server. Forward-compat shim
- * for a future CDN migration: when R2_PUBLIC_URL ever changes on the server
- * (e.g. to cdn.videoflowengine.com), this quietly rewrites cached URLs so
- * embedded videos keep working. Today it's a no-op — server returns the
- * same URLs already stored.
+ * Refresh cached vfhls_url (and vfhls_thumbnail_url) post_meta from the server.
+ * When R2_PUBLIC_URL changes on the server (the r2.dev address to
+ * cdn.videoflowengine.com) the server returns the new addresses and this
+ * quietly rewrites the cached ones so embedded videos keep working.
  *
  * Runs on: plugin activation, plugin auto-update completion, and as a
  * fallback from the public player if playback hits a 403/404.
@@ -168,6 +168,14 @@ function vfhls_refresh_video_urls() {
         $current = get_post_meta($video_id, 'vfhls_url', true);
         if ($current !== $fresh_url) {
             update_post_meta($video_id, 'vfhls_url', $fresh_url);
+        }
+
+        // Thumbnails live on the same host, so they move with the video.
+        if (!empty($body['thumbnails'][$video_id]) && is_string($body['thumbnails'][$video_id])) {
+            $fresh_thumb = esc_url_raw($body['thumbnails'][$video_id]);
+            if ($fresh_thumb && get_post_meta($video_id, 'vfhls_thumbnail_url', true) !== $fresh_thumb) {
+                update_post_meta($video_id, 'vfhls_thumbnail_url', $fresh_thumb);
+            }
         }
     }
 

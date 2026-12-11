@@ -85,7 +85,29 @@
         return hlsPromise;
     }
 
+    // With protection on, a video's plain address is refused by the CDN; this site hands out a signed one
+    // (after its own "Who can watch" rules say yes). Cached per video so a gallery asks once each.
+    var tokenPromises = {};
+    function playAddress(videoId, force) {
+        if (!force && tokenPromises[videoId]) return tokenPromises[videoId];
+        tokenPromises[videoId] = fetch(ajaxUrl + '?action=vfhls_play_token&id=' + videoId)
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (res) { return res && typeof res.url === 'string' && res.url ? res.url : null; })
+            .catch(function () { return null; });
+        return tokenPromises[videoId];
+    }
+
     function attachHls(video, url, onQuality, videoId, hero) {
+        if (data.protected && videoId) {
+            playAddress(videoId).then(function (signed) {
+                attachHlsNow(video, signed || url, onQuality, videoId, hero);
+            });
+            return;
+        }
+        attachHlsNow(video, url, onQuality, videoId, hero);
+    }
+
+    function attachHlsNow(video, url, onQuality, videoId, hero) {
         // Browsers without Media Source Extensions (older iPhones) can only play
         // HLS themselves, so hls.js would be useless there.
         var canUseHlsJs = !!(window.MediaSource || window.ManagedMediaSource);
@@ -107,14 +129,16 @@
         function rebuildWithFreshUrl() {
             if (retriedOnce) return;
             retriedOnce = true;
-            refreshUrlsOnce().then(function () {
-                // Ask api-server directly for THIS video's current URL so we
-                // don't need to round-trip through WP post_meta again.
-                fetch(workerUrl + '/api/video/' + videoId, {
-                    headers: {}
-                }).then(function (r) { return r.ok ? r.json() : null; })
-                  .then(function (res) {
-                    var freshUrl = res && res.hls_url;
+            // Protected sites ask for a new playback link; others re-read the address WordPress has cached.
+            var fresh = data.protected ? playAddress(videoId, true) : refreshUrlsOnce().then(function () {
+                // The refresh above rewrote this video's address in WordPress, so read it
+                // back from the site. (The API's /api/video route needs the account key,
+                // which a visitor's browser does not have.)
+                return fetch(ajaxUrl + '?action=vfhls_check_status&id=' + videoId)
+                  .then(function (r) { return r.ok ? r.json() : null; })
+                  .then(function (res) { return res && res.url; });
+            });
+            fresh.then(function (freshUrl) {
                     if (!freshUrl || freshUrl === url) return;
                     // Rebuild playback with the new URL.
                     if (window.Hls && Hls.isSupported()) {
@@ -124,8 +148,7 @@
                     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                         video.src = freshUrl;
                     }
-                  }).catch(function () {});
-            });
+            }).catch(function () {});
         }
 
         if (window.Hls && Hls.isSupported()) {

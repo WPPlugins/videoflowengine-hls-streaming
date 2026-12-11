@@ -1,10 +1,10 @@
 === VideoFlowEngine HLS Streaming ===
 Contributors: videoflowengine
-Tags: video-hosting, hls, vimeo-alternative, video-streaming, elearning
+Tags: video-hosting, video-player, video-analytics, learndash, hls
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.5
+Stable tag: 1.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,7 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 * Drag & drop upload with real-time encoding progress
 * Built-in analytics dashboard — views, watch time, drop-off, device breakdown
 * Who can watch — limit each video to logged-in users or a WordPress user role
+* Optional video protection — play videos through expiring links and list the sites allowed to play them, with encrypted streaming for new videos
 * 30 free encoding minutes on every install — no credit card required
 
 🔒 **Choose who can watch each video**
@@ -56,6 +57,16 @@ Offer free preview lessons and keep the rest for paying students. Set "Who can w
 * **A user role** — for example a "Pro Student" role. Tested with the Members plugin; membership plugins that give paying members a WordPress role should work the same way.
 
 Visitors without access see a locked message instead of the player. This controls who your site shows the video to; it is not DRM or piracy protection.
+
+🛡️ **Optional video protection (off by default)**
+
+Under VideoFlowEngine → Settings → Video protection you can make your videos harder to copy:
+
+* **Domain protection** — list the sites allowed to play your videos. Your pages receive short-lived signed links, and other sites are refused.
+* **Test first mode** — records what would be blocked without blocking anything, so you can check your pages before switching it on.
+* **Encrypted streaming** — newly uploaded videos are encrypted (AES-128 HLS). Videos uploaded before you turn it on stay as they are.
+
+This makes copying harder, not impossible. It is not DRM: a person who can watch a video can still record the screen or find a way to copy it. Turn it on for your own domain, test your lessons, then keep it on.
 
 🎬 **Hero & Background Video — Fast Start**
 
@@ -84,7 +95,7 @@ Step-by-step guides for each LMS are on https://videoflowengine.com
 * **No ads or platform branding** — your player, your domain, your look
 * **No YouTube-style recommendations** pulling viewers out of your paid course
 * **Analytics inside WordPress** — views, watch time, drop-off without a separate dashboard
-* **Your videos stay off public video platforms** — no VideoFlowEngine directory or recommendations. Stream links are not secret: use "Who can watch" to control who your site shows a video to (this is not DRM)
+* **Your videos stay off public video platforms** — no VideoFlowEngine directory or recommendations. By default stream links are not secret: use "Who can watch" to control who your site shows a video to, and the optional video protection to make copying harder (this is not DRM)
 
 🔐 **Security & Privacy**
 
@@ -120,7 +131,15 @@ Yes. Every install includes 30 free encoding minutes — no credit card required
 
 = Can I limit a video to logged-in users or paying members? =
 
-Yes. On the VideoFlowEngine screen, set "Who can watch" for each video: Everyone, Logged-in users, or a WordPress user role. Roles work with membership plugins that give paying members a role, or you can change a user's role by hand. To create a new role such as "Pro Student", use a free role plugin such as Members. Give students their own role rather than Contributor, Author or Editor, which can also edit content. Visitors without access see a locked message instead of the player. This controls who your site gives the video to. It is not DRM or piracy protection: someone who is allowed to watch can still copy the stream address.
+Yes. On the VideoFlowEngine screen, set "Who can watch" for each video: Everyone, Logged-in users, or a WordPress user role. Roles work with membership plugins that give paying members a role, or you can change a user's role by hand. To create a new role such as "Pro Student", use a free role plugin such as Members. Give students their own role rather than Contributor, Author or Editor, which can also edit content. Visitors without access see a locked message instead of the player. This controls who your site gives the video to. It is not DRM or piracy protection: someone who is allowed to watch can still copy the video. The optional video protection under Settings makes that harder, not impossible.
+
+= Can I stop other sites from playing my videos? =
+
+Yes, with the optional video protection under VideoFlowEngine → Settings. List the sites allowed to play your videos and choose "Test first" to see what would be blocked, or "On" to enforce it. Encrypted streaming can also be turned on for newly uploaded videos. This makes copying harder, not impossible, and it is not DRM.
+
+= Will video protection break my player? =
+
+It is off by default. Use "Test first" for a week or two and check that your lessons still play, including on iPhone and Android, before you switch it on. If anything goes wrong, set it back to Off and playback returns to normal straight away.
 
 = What happens when I run out of credits? =
 
@@ -219,6 +238,13 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.1.6 =
+* New: optional video protection (off by default). Choose "Test first" or "On" under Settings to play videos through signed links that expire, and list the sites allowed to play them. This makes copying harder, not impossible.
+* New: optional encrypted streaming for newly uploaded videos. It makes copying harder, not impossible.
+* Videos and thumbnails now load from a VideoFlowEngine address, and existing videos are switched over automatically.
+* Fix: a video that fails to load now recovers correctly.
+* Clearer note on the Buy Credits cards.
 
 = 1.1.5 =
 * Fix: the "Log in" link on a locked video now brings you back to the page you were on. It could send LearnPress students to a page that did not exist.
