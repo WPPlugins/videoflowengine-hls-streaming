@@ -4,7 +4,7 @@ Tags: video-hosting, video-player, video-analytics, learndash, hls
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.6
+Stable tag: 1.1.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,7 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 * Drag & drop upload with real-time encoding progress
 * Built-in analytics dashboard — views, watch time, drop-off, device breakdown
 * Who can watch — limit each video to logged-in users or a WordPress user role
+* Captions and subtitles, chapters, resume playback, and a logo on the video
 * Optional video protection — play videos through expiring links and list the sites allowed to play them, with encrypted streaming for new videos
 * 30 free encoding minutes on every install — no credit card required
 
@@ -132,6 +133,14 @@ Yes. Every install includes 30 free encoding minutes — no credit card required
 = Can I limit a video to logged-in users or paying members? =
 
 Yes. On the VideoFlowEngine screen, set "Who can watch" for each video: Everyone, Logged-in users, or a WordPress user role. Roles work with membership plugins that give paying members a role, or you can change a user's role by hand. To create a new role such as "Pro Student", use a free role plugin such as Members. Give students their own role rather than Contributor, Author or Editor, which can also edit content. Visitors without access see a locked message instead of the player. This controls who your site gives the video to. It is not DRM or piracy protection: someone who is allowed to watch can still copy the video. The optional video protection under Settings makes that harder, not impossible.
+
+= How do I add captions or chapters? =
+
+Go to VideoFlowEngine, click Options next to a video, choose a .vtt caption file for each language from your Media Library, and write chapters one per line, such as "2:15 Setting up". Save, and the player shows a CC button and a chapter list.
+
+= Can my membership or LMS plugin mark a lesson complete when the video ends? =
+
+The plugin tells your site when a logged-in viewer has played through a video: it runs the `vfhls_video_completed` action with the user ID and video ID, and the page gets a `vfhls:complete` event. A developer or an add-on can use either to mark the lesson done. Ready-made buttons for each LMS are not included.
 
 = Can I stop other sites from playing my videos? =
 
@@ -238,6 +247,15 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.1.7 =
+* New: captions and subtitles. Choose a .vtt file per language for any video under VideoFlowEngine → Options; viewers get a CC button.
+* New: chapters. Add a time and title per line and viewers get a clickable chapter list under the video.
+* New: resume playback (optional). Returning viewers continue where they stopped, in the same browser.
+* New: lesson completion. When a logged-in viewer plays through to the end, the site runs the `vfhls_video_completed` action, so membership and LMS add-ons can mark a lesson done. LearnPress lessons are marked complete automatically. The page also gets a `vfhls:complete` event.
+* New: player settings for an accent color and a logo on the video.
+* New: viewer watermark (optional). Show the logged-in viewer's name, email or username as a faint moving label over the video.
+* New: each video has its own page, opened with Manage in your video list, with the shortcode, captions, chapters and delete on one tab and that video's analytics on another.
 
 = 1.1.6 =
 * New: optional video protection (off by default). Choose "Test first" or "On" under Settings to play videos through signed links that expire, and list the sites allowed to play them. This makes copying harder, not impossible.

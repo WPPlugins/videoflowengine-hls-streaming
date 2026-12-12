@@ -228,8 +228,7 @@
             var row = readyBadge.closest('tr[data-video-id]');
             if (!row) return;
             var vid = row.getAttribute('data-video-id');
-            var urlBtn = row.querySelector('.vfhls-copy-url-btn'); // carries the stream URL in data-url
-            if (vid) maybeShowFirstReadyToast(vid, urlBtn ? urlBtn.dataset.url : '');
+            if (vid) maybeShowFirstReadyToast(vid, row.getAttribute('data-hls-url') || '');
         })();
 
         function buildEl(tag, opts) {
@@ -310,6 +309,7 @@
                 }
             });
             sc.addEventListener('click', function () { copyShortcode(sc); });
+            scWrap.appendChild(buildEl('code', { className: 'vfhls-shortcode', text: '[vfhls_player id="' + videoId + '"]' }));
             scWrap.appendChild(sc);
             scTd.appendChild(scWrap);
             row.appendChild(scTd);
@@ -339,30 +339,12 @@
             row.appendChild(minutesTd);
 
             var actionsTd = document.createElement('td');
-            var del = document.createElement('a');
-            del.href = '#';
-            del.className = 'button vfhls-btn vfhls-delete-link';
-            del.textContent = 'Delete';
-            del.setAttribute('data-video-id', String(videoId));
-            del.addEventListener('click', function (e) {
-                e.preventDefault();
-                if (!window.confirm('Delete this video and its files?')) return;
-                var form = new FormData();
-                form.append('action', 'vfhls_delete_video');
-                form.append('nonce', nonce);
-                form.append('video_id', String(videoId));
-                fetch(ajaxUrl, { method: 'POST', body: form })
-                    .then(function (r) { return r.json(); })
-                    .then(function (res) {
-                        if (res && res.success) {
-                            row.remove();
-                        } else {
-                            alert('Failed to delete video.');
-                        }
-                    })
-                    .catch(function () { alert('Failed to delete video.'); });
-            });
-            actionsTd.appendChild(del);
+            var opts = document.createElement('a');
+            opts.href = 'admin.php?page=vfhls-video&id=' + encodeURIComponent(videoId);
+            opts.className = 'button vfhls-btn';
+            opts.textContent = 'Manage';
+            opts.title = 'Captions, chapters, copy and delete';
+            actionsTd.appendChild(opts);
             row.appendChild(actionsTd);
 
             tbody.insertBefore(row, tbody.firstChild);
@@ -394,25 +376,9 @@
             copyText(btn.dataset.shortcode, btn, 'Copy shortcode');
         }
 
-        function makeCopyUrlBtn(url) {
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'button vfhls-btn vfhls-copy-url-btn';
-            btn.textContent = 'Copy URL';
-            btn.title = 'Raw stream address. Anyone with it can watch.';
-            btn.dataset.url = url;
-            btn.addEventListener('click', function () {
-                copyText(url, btn, 'Copy URL');
-            });
-            return btn;
-        }
-
+        // The stream address now lives on the video's own page; the row only remembers it for the first-ready banner.
         function injectCopyUrlBtn(row, url) {
-            if (!url) return;
-            var wrap = row.querySelector('.vfhls-shortcode-wrap');
-            if (!wrap) return;
-            if (wrap.querySelector('.vfhls-copy-url-btn')) return;
-            wrap.appendChild(makeCopyUrlBtn(url));
+            if (url) row.setAttribute('data-hls-url', url);
         }
 
         document.querySelectorAll('.vfhls-copy-shortcode-btn').forEach(function (el) {

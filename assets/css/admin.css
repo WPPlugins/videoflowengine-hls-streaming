@@ -101,6 +101,15 @@
     gap: 8px;
 }
 
+.vfhls-shortcode {
+    background: #f6f7f7;
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
 /* Every control in the video list shares one size. */
 .vfhls-table .button.vfhls-btn {
     box-sizing: border-box;

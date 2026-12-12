@@ -71,6 +71,8 @@ function vfhls_enqueue_public_assets() {
             // When true, players ask this site for a playback link before starting (see includes/protection.php).
             'protected'        => in_array(get_option('vfhls_protect_mode', 'off'), array('log', 'enforce'), true),
             'hlsUrl'           => $base . 'assets/js/hls.min.js?ver=' . VFHLS_VERSION,
+            // Site-wide player look and behaviour (accent colour, logo, resume), see includes/player-options.php.
+            'player'           => vfhls_player_settings(),
             // Hosts that serve VideoFlowEngine streams; used to recognise pasted URLs.
             'streamHosts'      => apply_filters('vfhls_stream_hosts', array(
                 'pub-903df779eda44b0794a93cde3435f07a.r2.dev',
@@ -116,6 +118,8 @@ add_shortcode('vfhls_player', function ($atts) {
 
     vfhls_enqueue_public_assets();
 
+    // Captions and chapters belong to the normal player, not to hero/background video.
+    $extras = $is_hero ? array('captions' => array(), 'chapters' => array()) : vfhls_video_player_data($id);
     wp_add_inline_script(
         'vfhls-public',
         'window.VFHLS && VFHLS.initPlayer(' . wp_json_encode(array(
@@ -123,7 +127,9 @@ add_shortcode('vfhls_player', function ($atts) {
             'status'   => (string) $status,
             'savedUrl' => (string) $saved,
             'hero'     => $is_hero,
-        )) . ');'
+            'captions' => $extras['captions'],
+            'chapters' => $extras['chapters'],
+        ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ');'
     );
 
     $wrap_class = 'vfhls-player-wrap' . ($is_hero ? ' vfhls-player-wrap--hero' : '');
@@ -135,9 +141,13 @@ add_shortcode('vfhls_player', function ($atts) {
         ? ' data-powered-by="videoflowengine"'
         : '';
 
+    // Viewer watermark: only on the normal player (not hero/background video), and only for a logged-in viewer.
+    // Also set while the video is still encoding, because the label is added once it is ready.
+    $watermark_attr = $is_hero ? '' : vfhls_watermark_attr();
+
     ob_start();
     ?>
-    <div class="<?php echo esc_attr($wrap_class); ?>" id="vfhls-player-<?php echo esc_attr($id); ?>"<?php echo $powered_by_attr; ?>>
+    <div class="<?php echo esc_attr($wrap_class); ?>" id="vfhls-player-<?php echo esc_attr($id); ?>"<?php echo $powered_by_attr; ?><?php echo $watermark_attr; ?>>
         <?php if ($status === 'ready' && $saved) : ?>
             <?php if ($is_hero) : ?>
                 <video id="vfhls-vid-<?php echo esc_attr($id); ?>" autoplay muted loop playsinline<?php echo $thumbnail ? ' poster="' . esc_url($thumbnail) . '"' : ''; ?>></video>
@@ -226,7 +236,7 @@ add_shortcode('vfhls_gallery', function ($atts) {
             );
         ?>
             <div class="vfhls-gallery-item">
-                <video id="<?php echo esc_attr($vid_el); ?>" controls playsinline></video>
+                <div class="vfhls-gallery-video"<?php echo vfhls_watermark_attr(); ?>><video id="<?php echo esc_attr($vid_el); ?>" controls playsinline></video></div>
                 <div class="vfhls-gallery-title"><?php echo esc_html($video->post_title); ?></div>
             </div>
         <?php endforeach; ?>

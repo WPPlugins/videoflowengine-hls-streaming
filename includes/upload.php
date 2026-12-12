@@ -13,6 +13,8 @@ add_action('admin_menu', function () {
         'vfhls_upload_page',
         'dashicons-video-alt3'
     );
+    // Same slug as the parent, so WordPress labels the first submenu item "Videos" instead of repeating the plugin name.
+    add_submenu_page('vfhls', 'Videos', 'Videos', 'manage_options', 'vfhls', 'vfhls_upload_page');
 });
 
 add_action('admin_enqueue_scripts', function ($hook) {
@@ -152,13 +154,8 @@ function vfhls_upload_page() {
                         $duration_sec = floatval(get_post_meta($video->ID, 'vfhls_duration', true));
                         $minutes_used = $duration_sec > 0 ? ceil($duration_sec / 60) : null;
                         $thumbnail_url = get_post_meta($video->ID, 'vfhls_thumbnail_url', true);
-                        $delete_url = wp_nonce_url(
-                            admin_url('admin.php?page=vfhls&delete_video=' . $video->ID),
-                            'vfhls_delete_' . $video->ID,
-                            'vfhls_delete_nonce'
-                        );
                     ?>
-                        <tr data-video-id="<?php echo esc_attr($video->ID); ?>">
+                        <tr data-video-id="<?php echo esc_attr($video->ID); ?>" data-hls-url="<?php echo esc_attr($status === 'ready' ? (string) get_post_meta($video->ID, 'vfhls_url', true) : ''); ?>">
                             <td><?php echo esc_html($video->ID); ?></td>
                             <td>
                                 <?php if ($thumbnail_url) : ?>
@@ -192,12 +189,8 @@ function vfhls_upload_page() {
                             </td>
                             <td>
                                 <div class="vfhls-shortcode-wrap">
+                                    <code class="vfhls-shortcode"><?php echo esc_html('[vfhls_player id="' . $video->ID . '"]'); ?></code>
                                     <button type="button" class="button vfhls-btn vfhls-copy-shortcode-btn" data-shortcode='[vfhls_player id="<?php echo esc_attr($video->ID); ?>"]' title="For pages and lessons. Keeps &quot;Who can watch&quot;.">Copy shortcode</button>
-                                    <?php
-                                    $hls_url = get_post_meta($video->ID, 'vfhls_url', true);
-                                    if ($status === 'ready' && $hls_url) : ?>
-                                        <button type="button" class="button vfhls-btn vfhls-copy-url-btn" data-url="<?php echo esc_attr($hls_url); ?>" title="Raw stream address. Anyone with it can watch.">Copy URL</button>
-                                    <?php endif; ?>
                                 </div>
                             </td>
                             <td>
@@ -228,11 +221,7 @@ function vfhls_upload_page() {
                                 ?>
                                     <a href="<?php echo esc_url($retry_url); ?>" class="button vfhls-btn">Retry</a>
                                 <?php endif; ?>
-                                <a href="<?php echo esc_url($delete_url); ?>"
-                                   class="button vfhls-btn vfhls-delete-link"
-                                   data-vfhls-confirm="Delete this video and its files?">
-                                    Delete
-                                </a>
+                                <a href="<?php echo esc_url(admin_url('admin.php?page=vfhls-video&id=' . (int) $video->ID)); ?>" class="button vfhls-btn" title="Captions, chapters, copy and delete">Manage</a>
                                 </div>
                             </td>
                         </tr>

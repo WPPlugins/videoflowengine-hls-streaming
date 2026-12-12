@@ -191,7 +191,7 @@
         }
     }
 
-    function renderPlayer(wrap, videoId, url, hero) {
+    function renderPlayer(wrap, videoId, url, hero, extra) {
         var video = document.createElement('video');
         video.id = 'vfhls-vid-' + videoId;
         if (hero) {
@@ -210,6 +210,211 @@
         wrap.appendChild(video);
         var tracker = trackPlayer(video, videoId);
         attachHls(video, url, tracker.quality, videoId, hero);
+        wrap.removeAttribute('data-vfhls-wm-on');
+        wrap.removeAttribute('data-vfhls-ov');
+        applyWatermark(wrap);
+        if (!hero) decorate(wrap, video, videoId, extra);
+    }
+
+    // Viewer watermark: a faint label (the logged-in viewer's name/email) that moves around the player.
+    // Fullscreen is moved to the wrapper so the label stays visible; iPhone's own fullscreen cannot show it.
+    function applyWatermark(host) {
+        var label = host.getAttribute('data-vfhls-wm');
+        var video = host.querySelector('video');
+        if (!label || !video || host.getAttribute('data-vfhls-wm-on')) return;
+        host.setAttribute('data-vfhls-wm-on', '1');
+        host.classList.add('vfhls-wm-host');
+
+        var tag = document.createElement('div');
+        tag.className = 'vfhls-wm';
+        tag.setAttribute('aria-hidden', 'true');
+        tag.textContent = label;
+        host.appendChild(tag);
+        function move() {
+            tag.style.top = (6 + Math.random() * 70) + '%';
+            tag.style.left = (4 + Math.random() * 45) + '%';
+        }
+        move();
+        setInterval(move, 8000);
+
+        // Put the label back if a script removes or edits it.
+        if (window.MutationObserver) {
+            new MutationObserver(function () {
+                if (tag.parentNode !== host) host.appendChild(tag);
+                if (tag.textContent !== label) tag.textContent = label;
+            }).observe(host, { childList: true, characterData: true, subtree: true });
+        }
+
+        enableOverlayHost(host, video);
+    }
+
+    // Anything drawn over the video (watermark, logo) must stay visible in fullscreen, so fullscreen is
+    // moved from the bare video to the wrapper. iPhone cannot do that, so its own button is left alone.
+    function enableOverlayHost(host, video) {
+        if (host.getAttribute('data-vfhls-ov')) return;
+        host.setAttribute('data-vfhls-ov', '1');
+        host.classList.add('vfhls-wm-host');
+        var enter = host.requestFullscreen || host.webkitRequestFullscreen;
+        if (!enter) return; // iPhone: no wrapper fullscreen, so the phone's own button is left alone.
+        video.setAttribute('controlsList', 'nofullscreen');
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'vfhls-wm-fs';
+        btn.setAttribute('aria-label', 'Fullscreen');
+        btn.textContent = '\u26F6';
+        btn.addEventListener('click', function () {
+            var isFull = document.fullscreenElement || document.webkitFullscreenElement;
+            if (isFull) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+            else { enter.call(host); }
+        });
+        host.appendChild(btn);
+        // Browsers that still show the video's own fullscreen button: move fullscreen to the wrapper.
+        function onFs() {
+            var el = document.fullscreenElement || document.webkitFullscreenElement;
+            if (el === video) {
+                try { var p = enter.call(host); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+            }
+        }
+        document.addEventListener('fullscreenchange', onFs);
+        document.addEventListener('webkitfullscreenchange', onFs);
+    }
+
+    function applyWatermarks() {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-vfhls-wm]'), applyWatermark);
+    }
+
+    function fmtTime(sec) {
+        sec = Math.max(0, Math.floor(sec));
+        var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), r = sec % 60;
+        return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (r < 10 ? '0' : '') + r;
+    }
+
+    function storeGet(key) { try { return window.localStorage.getItem(key); } catch (e) { return null; } }
+    function storeSet(key, val) { try { window.localStorage.setItem(key, val); } catch (e) {} }
+    function storeDel(key) { try { window.localStorage.removeItem(key); } catch (e) {} }
+
+    // Captions: one <track> per language file chosen for this video; the browser adds the CC button.
+    function addCaptions(video, captions) {
+        (captions || []).forEach(function (c) {
+            if (!c || !c.url) return;
+            var t = document.createElement('track');
+            t.kind = 'subtitles';
+            t.src = c.url;
+            t.label = c.label || c.lang || 'Captions';
+            t.srclang = c.lang || 'en';
+            video.appendChild(t);
+        });
+    }
+
+    // Chapters: a clickable list under the video; the chapter being played is highlighted.
+    function addChapters(wrap, video, chapters) {
+        if (!chapters || !chapters.length) return;
+        var list = document.createElement('ol');
+        list.className = 'vfhls-chapters';
+        var items = chapters.map(function (c) {
+            var li = document.createElement('li');
+            var b = document.createElement('button');
+            b.type = 'button';
+            var time = document.createElement('span');
+            time.className = 'vfhls-ch-time';
+            time.textContent = fmtTime(c.t);
+            b.appendChild(time);
+            b.appendChild(document.createTextNode(' ' + c.title));
+            b.addEventListener('click', function () {
+                video.currentTime = c.t;
+                var p = video.play();
+                if (p && p.catch) p.catch(function () {});
+            });
+            li.appendChild(b);
+            list.appendChild(li);
+            return li;
+        });
+        wrap.appendChild(list);
+        var shown = -1;
+        video.addEventListener('timeupdate', function () {
+            var active = -1;
+            for (var i = 0; i < chapters.length; i++) if (video.currentTime >= chapters[i].t) active = i;
+            if (active === shown) return;
+            shown = active;
+            items.forEach(function (li, i) { li.className = i === active ? 'vfhls-ch-active' : ''; });
+        });
+    }
+
+    // Logo: a small image in one corner of the video.
+    function addLogo(wrap, video, cfg) {
+        if (!cfg.logo) return;
+        var img = document.createElement('img');
+        img.className = 'vfhls-logo vfhls-logo--' + (cfg.logoPos || 'top-right');
+        img.src = cfg.logo;
+        img.alt = '';
+        img.setAttribute('aria-hidden', 'true');
+        img.style.opacity = String((cfg.logoOpacity || 80) / 100);
+        wrap.appendChild(img);
+        enableOverlayHost(wrap, video);
+    }
+
+    // Resume: remember the position in this browser; offer "Start over" when a viewer comes back.
+    function addResume(wrap, video, videoId) {
+        var key = 'vfhls:pos:' + videoId;
+        var saved = parseFloat(storeGet(key)) || 0;
+        var restored = false, last = 0;
+        video.addEventListener('loadedmetadata', function () {
+            if (restored) return;
+            restored = true;
+            var d = video.duration;
+            if (!(saved > 10) || !isFinite(d) || saved >= d - 15) return;
+            video.currentTime = saved;
+            var toast = document.createElement('div');
+            toast.className = 'vfhls-resume';
+            toast.appendChild(document.createTextNode('Resumed at ' + fmtTime(saved) + ' '));
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = 'Start over';
+            b.addEventListener('click', function () { video.currentTime = 0; toast.remove(); });
+            toast.appendChild(b);
+            wrap.appendChild(toast);
+            setTimeout(function () { if (toast.parentNode) toast.remove(); }, 8000);
+        });
+        video.addEventListener('timeupdate', function () {
+            var now = Date.now();
+            if (now - last < 5000 || video.currentTime < 2) return;
+            last = now;
+            storeSet(key, String(Math.floor(video.currentTime)));
+        });
+        video.addEventListener('ended', function () { storeDel(key); });
+    }
+
+    // Completion: fires once when the viewer plays through into the last 10% (jumping ahead does not count).
+    // Gives a page event, and tells the site so a membership/LMS integration can mark the lesson done.
+    function addCompletion(wrap, video, videoId) {
+        var done = false, lastT = 0, played = 0;
+        function fire() {
+            if (done) return;
+            done = true;
+            try { wrap.dispatchEvent(new CustomEvent('vfhls:complete', { bubbles: true, detail: { videoId: videoId } })); } catch (e) {}
+            var form = new FormData();
+            form.append('action', 'vfhls_video_complete');
+            form.append('video_id', String(videoId));
+            fetch(ajaxUrl, { method: 'POST', body: form, credentials: 'same-origin' }).catch(function () {});
+        }
+        video.addEventListener('timeupdate', function () {
+            var cur = video.currentTime, d = video.duration;
+            var dt = cur - lastT;
+            lastT = cur;
+            if (dt > 0 && dt < 2) played += dt;
+            if (d > 0 && isFinite(d) && cur >= d * 0.9 && dt > 0 && dt < 2 && played >= 5) fire();
+        });
+        video.addEventListener('ended', function () { if (played >= 5) fire(); });
+    }
+
+    function decorate(wrap, video, videoId, extra) {
+        var cfg = data.player || {};
+        if (cfg.accent) wrap.style.setProperty('--vfhls-accent', cfg.accent);
+        addCaptions(video, extra && extra.captions);
+        addLogo(wrap, video, cfg);
+        addChapters(wrap, video, extra && extra.chapters);
+        if (cfg.resume) addResume(wrap, video, videoId);
+        addCompletion(wrap, video, videoId);
     }
 
     function renderError(wrap) {
@@ -228,6 +433,8 @@
     }
 
     window.VFHLS = window.VFHLS || {};
+    window.VFHLS.applyWatermark = applyWatermark;
+    window.VFHLS.decorate = decorate;
 
     window.VFHLS.initPlayer = function (opts) {
         var videoId = parseInt(opts.id, 10);
@@ -238,7 +445,7 @@
         var hero = !!opts.hero;
 
         if (status === 'ready' && savedUrl) {
-            renderPlayer(wrap, videoId, savedUrl, hero);
+            renderPlayer(wrap, videoId, savedUrl, hero, opts);
             return;
         }
         if (status === 'ready' || status === 'failed') return;
@@ -272,7 +479,7 @@
                     if (bar) bar.style.width = (res.progress || 0) + '%';
                     if (res.status === 'ready' && res.url) {
                         clearInterval(poll);
-                        renderPlayer(wrap, videoId, res.url, hero);
+                        renderPlayer(wrap, videoId, res.url, hero, opts);
                     } else if (res.status === 'failed') {
                         clearInterval(poll);
                         renderError(wrap);
@@ -329,6 +536,7 @@
     }
 
     function start() {
+        applyWatermarks();
         scan(document.body);
         if (!window.MutationObserver) return;
         // Page builders often add or fill in a video after the page has loaded.

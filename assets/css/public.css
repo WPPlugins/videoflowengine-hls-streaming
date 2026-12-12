@@ -134,3 +134,69 @@
 @media (max-width: 768px) {
     .vfhls-gallery { grid-template-columns: 1fr; }
 }
+
+/* Viewer watermark (see includes/watermark.php) */
+.vfhls-player-wrap,
+.vfhls-gallery-video[data-vfhls-wm] { position: relative; }
+.vfhls-wm {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    user-select: none;
+    max-width: 60%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(255, 255, 255, 0.42);
+    text-shadow: 0 0 3px rgba(0, 0, 0, 0.55);
+    font: 600 clamp(11px, 1.6vw, 20px)/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    transition: top 1.2s ease, left 1.2s ease;
+}
+.vfhls-wm-fs {
+    position: absolute;
+    z-index: 3;
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font-size: 18px;
+    line-height: 32px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.vfhls-wm-host:hover .vfhls-wm-fs,
+.vfhls-wm-fs:focus { opacity: 1; }
+.vfhls-wm-host:fullscreen,
+.vfhls-wm-host:-webkit-full-screen { background: #000; display: flex; align-items: center; justify-content: center; max-width: none; margin: 0; }
+.vfhls-wm-host:fullscreen video,
+.vfhls-wm-host:-webkit-full-screen video { width: 100%; height: 100%; max-height: 100vh; border-radius: 0; object-fit: contain; }
+
+/* Captions, chapters, logo and resume (see includes/player-options.php) */
+.vfhls-player-wrap { --vfhls-accent: #2271b1; }
+.vfhls-logo { position: absolute; z-index: 2; pointer-events: none; max-width: 22%; max-height: 14%; width: auto; height: auto; }
+.vfhls-logo--top-left { top: 10px; left: 10px; }
+.vfhls-logo--top-right { top: 10px; right: 10px; }
+.vfhls-logo--bottom-left { bottom: 56px; left: 10px; }
+.vfhls-logo--bottom-right { bottom: 56px; right: 10px; }
+.vfhls-chapters { list-style: none; margin: 10px 0 0; padding: 0; border: 1px solid #dcdcde; border-radius: 8px; overflow: hidden; max-height: 260px; overflow-y: auto; }
+.vfhls-chapters li { margin: 0; border-bottom: 1px solid #f0f0f1; }
+.vfhls-chapters li:last-child { border-bottom: 0; }
+.vfhls-chapters button { display: block; width: 100%; text-align: left; padding: 9px 12px; border: 0; background: #fff; color: #1d2327; font: inherit; font-size: 14px; cursor: pointer; }
+.vfhls-chapters button:hover { background: #f6f7f7; }
+.vfhls-chapters .vfhls-ch-time { display: inline-block; min-width: 48px; color: #646970; font-variant-numeric: tabular-nums; }
+.vfhls-chapters .vfhls-ch-active button { border-left: 4px solid var(--vfhls-accent); padding-left: 8px; font-weight: 600; }
+.vfhls-chapters .vfhls-ch-active .vfhls-ch-time { color: var(--vfhls-accent); }
+.vfhls-resume { position: absolute; z-index: 3; top: 10px; left: 10px; padding: 6px 10px; border-radius: 6px; background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 13px; }
+.vfhls-resume button { margin-left: 6px; padding: 2px 8px; border: 0; border-radius: 4px; background: var(--vfhls-accent); color: #fff; font-size: 12px; cursor: pointer; }
+.vfhls-wm-fs:hover { background: var(--vfhls-accent); }
+/* Fullscreen shows just the video and what is drawn over it. */
+.vfhls-wm-host:fullscreen .vfhls-chapters,
+.vfhls-wm-host:-webkit-full-screen .vfhls-chapters { display: none; }
+/* Tutor LMS gives the player a fixed-ratio box, so the chapter list would not fit inside it. */
+.tutor-ratio > .vfhls-player-wrap .vfhls-chapters { display: none; }

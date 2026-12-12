@@ -48,6 +48,10 @@ function vfhls_handle_save_protection() {
     $domains = isset($_POST['vfhls_protect_domains']) ? sanitize_textarea_field(wp_unslash($_POST['vfhls_protect_domains'])) : '';
     $encrypt = !empty($_POST['vfhls_protect_encrypt']);
 
+    // The viewer watermark is a setting of this site only, so it is saved even if the server cannot be reached.
+    $wm = isset($_POST['vfhls_watermark']) ? sanitize_key(wp_unslash($_POST['vfhls_watermark'])) : 'off';
+    update_option('vfhls_watermark', array_key_exists($wm, vfhls_watermark_modes()) ? $wm : 'off');
+
     $result = 'error';
     $message = 'Could not reach the VideoFlowEngine server. Nothing was changed.';
     $response = wp_remote_post(vfhls_worker_url() . '/api/protection', array(
@@ -127,6 +131,17 @@ function vfhls_render_protection_section() {
                 <td>
                     <textarea name="vfhls_protect_domains" id="vfhls_protect_domains" rows="4" class="large-text code" placeholder="example.com"><?php echo esc_textarea($domains_text); ?></textarea>
                     <p class="description">One per line. <code>example.com</code> also allows <code>www.example.com</code> and its subdomains. Add every site and staging copy that shows your videos.</p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row"><label for="vfhls_watermark">Viewer watermark</label></th>
+                <td>
+                    <select name="vfhls_watermark" id="vfhls_watermark">
+                        <?php foreach (vfhls_watermark_modes() as $key => $label) : ?>
+                            <option value="<?php echo esc_attr($key); ?>" <?php selected(vfhls_watermark_mode(), $key); ?>><?php echo esc_html($label); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <p class="description">Shows the logged-in viewer's name, email or username as a faint moving label over the video, so a shared screen recording points back to them. Visitors who are not logged in see no label. On iPhone, the label is hidden when the viewer uses the phone's own fullscreen button.</p>
                 </td>
             </tr>
             <tr>
