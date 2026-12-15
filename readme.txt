@@ -4,7 +4,7 @@ Tags: video-hosting, video-player, video-analytics, learndash, hls
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.7
+Stable tag: 1.1.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,7 +45,13 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 * Drag & drop upload with real-time encoding progress
 * Built-in analytics dashboard — views, watch time, drop-off, device breakdown
 * Who can watch — limit each video to logged-in users or a WordPress user role
-* Captions and subtitles, chapters, resume playback, and a logo on the video
+* Captions and subtitles: add a .vtt file per language and viewers get a CC button
+* Chapters: a clickable list of times and titles under the video
+* Resume playback (optional): returning viewers continue where they stopped
+* Player settings: your logo and an accent color
+* Viewer watermark (optional): show the logged-in viewer's name, email or username as a faint moving label over the video
+* A page for each video: shortcode, captions, chapters and delete on one tab, and that video's own analytics on another
+* Lesson completion: LearnPress lessons are marked complete when a logged-in viewer plays the video to the end, and other LMS or membership plugins can listen for the same moment
 * Optional video protection — play videos through expiring links and list the sites allowed to play them, with encrypted streaming for new videos
 * 30 free encoding minutes on every install — no credit card required
 
@@ -140,7 +146,7 @@ Go to VideoFlowEngine, click Options next to a video, choose a .vtt caption file
 
 = Can my membership or LMS plugin mark a lesson complete when the video ends? =
 
-The plugin tells your site when a logged-in viewer has played through a video: it runs the `vfhls_video_completed` action with the user ID and video ID, and the page gets a `vfhls:complete` event. A developer or an add-on can use either to mark the lesson done. Ready-made buttons for each LMS are not included.
+The plugin tells your site when a logged-in viewer has played through a video: it runs the `vfhls_video_completed` action with the user ID and video ID, and the page gets a `vfhls:complete` event. LearnPress lessons are marked complete automatically when the viewer finishes the video (you can turn this off with the `vfhls_auto_complete_lesson` filter). For other LMS and membership plugins, a developer or an add-on can use the action or the event to mark the lesson done; ready-made buttons for those are not included.
 
 = Can I stop other sites from playing my videos? =
 
@@ -228,6 +234,7 @@ Data sent may include:
 
 * Video files (uploaded directly to cloud storage via pre-signed URLs)
 * Site URL, site name, admin email (for API key provisioning)
+* Whether you asked for product emails (optional checkbox on the connect screen, off by default)
 * WordPress version, PHP version, plugin version
 * API key (for authentication on all subsequent requests)
 * Playback analytics when enabled — view counts, watch time, playback quality, viewer IP for deduplication (opt-in, disabled by default)
@@ -247,6 +254,10 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.1.8 =
+* New: an optional, unchecked box on the connect screen to get product updates and video tips by email.
+* Security: reconnecting a site that already has an account now emails the API key to the admin address on file.
 
 = 1.1.7 =
 * New: captions and subtitles. Choose a .vtt file per language for any video under VideoFlowEngine → Options; viewers get a CC button.

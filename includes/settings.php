@@ -47,6 +47,7 @@ function vfhls_handle_connect() {
     check_admin_referer('vfhls_connect');
 
     $consent_opt_in = !empty($_POST['vfhls_analytics_optin']);
+    $email_opt_in = !empty($_POST['vfhls_email_optin']);
 
     $payload = [
         'site_url'          => get_site_url(),
@@ -56,6 +57,7 @@ function vfhls_handle_connect() {
         'php_version'       => phpversion(),
         'plugin_version'    => VFHLS_VERSION,
         'analytics_consent' => $consent_opt_in ? 1 : 0,
+        'marketing_consent' => $email_opt_in ? 1 : 0,
     ];
 
     $response = wp_remote_post(vfhls_worker_url() . '/register', [
@@ -71,6 +73,9 @@ function vfhls_handle_connect() {
             update_option('vfhls_api_key', sanitize_text_field($data['api_key']));
             update_option('vfhls_analytics_enabled', $consent_opt_in ? '1' : '0');
             $status = 'connected';
+        } elseif (!empty($data['recovery'])) {
+            // The site already has an account: the service emails the key to its admin address.
+            $status = 'key_emailed';
         }
     }
 
@@ -142,6 +147,8 @@ function vfhls_settings_page() {
         <?php endif; ?>
         <?php if ($vfhls_status === 'connected') : ?>
             <div class="notice notice-success is-dismissible"><p>Connected to VideoFlowEngine. Your API key is set.</p></div>
+        <?php elseif ($vfhls_status === 'key_emailed') : ?>
+            <div class="notice notice-info is-dismissible"><p>This site already has a VideoFlowEngine account. For security, we emailed its API key to the admin address on file. Paste it into the API Key field below and save. Contact support if the email does not arrive.</p></div>
         <?php elseif ($vfhls_status === 'connect_failed') : ?>
             <div class="notice notice-error is-dismissible"><p>Could not reach VideoFlowEngine. Try again, or paste an API key manually.</p></div>
         <?php endif; ?>
@@ -164,6 +171,12 @@ function vfhls_settings_page() {
                         <label>
                             <input type="checkbox" name="vfhls_analytics_optin" value="1" />
                             Enable visitor analytics (collect playback events such as views, watch time, and quality when visitors watch videos). You can change this later in Settings.
+                        </label>
+                    </p>
+                    <p>
+                        <label>
+                            <input type="checkbox" name="vfhls_email_optin" value="1" />
+                            Email me product updates and video tips at the admin email above. Optional, and you can unsubscribe at any time. Account and payment emails are sent either way.
                         </label>
                     </p>
                     <?php submit_button('Connect to VideoFlowEngine', 'primary', 'submit', false); ?>
