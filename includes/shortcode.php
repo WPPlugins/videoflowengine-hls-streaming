@@ -84,6 +84,51 @@ function vfhls_enqueue_public_assets() {
     }
 }
 
+/**
+ * Shortcode options for the normal player: [vfhls_player id="1" autoplay muted loop start="1:30" end="5:00"].
+ * Bare words (autoplay) and autoplay="1" / "true" / "yes" both count as on. Times are seconds or m:ss / h:mm:ss.
+ * Returns only the options that were set, so a plain [vfhls_player id="1"] sends nothing extra to the page.
+ */
+function vfhls_shortcode_flag($atts, $name) {
+    if (!is_array($atts)) return false;
+    if (isset($atts[$name])) {
+        $v = strtolower(trim((string) $atts[$name]));
+        return !($v === '0' || $v === 'false' || $v === 'no' || $v === 'off');
+    }
+    foreach ($atts as $k => $v) {
+        if (is_int($k) && strtolower(trim((string) $v)) === $name) return true;
+    }
+    return false;
+}
+
+function vfhls_parse_time($value) {
+    $value = trim((string) $value);
+    if ($value === '') return 0;
+    if (strpos($value, ':') === false) return is_numeric($value) ? max(0, (int) round((float) $value)) : 0;
+    $parts = explode(':', $value);
+    if (count($parts) > 3) return 0;
+    $sec = 0;
+    foreach ($parts as $p) {
+        if (!ctype_digit(trim($p))) return 0;
+        $sec = $sec * 60 + (int) $p;
+    }
+    return $sec;
+}
+
+function vfhls_player_options($atts) {
+    $out = array();
+    foreach (array('autoplay', 'muted', 'loop') as $flag) {
+        if (vfhls_shortcode_flag($atts, $flag)) $out[$flag] = true;
+    }
+    // Browsers only allow autoplay when the video is muted.
+    if (!empty($out['autoplay'])) $out['muted'] = true;
+    $start = vfhls_parse_time(is_array($atts) && isset($atts['start']) ? $atts['start'] : '');
+    $end   = vfhls_parse_time(is_array($atts) && isset($atts['end']) ? $atts['end'] : '');
+    if ($start > 0) $out['start'] = $start;
+    if ($end > 0 && $end > $start) $out['end'] = $end;
+    return $out;
+}
+
 add_shortcode('vfhls_player', function ($atts) {
 
     $id = intval($atts['id'] ?? 0);
@@ -127,6 +172,7 @@ add_shortcode('vfhls_player', function ($atts) {
             'status'   => (string) $status,
             'savedUrl' => (string) $saved,
             'hero'     => $is_hero,
+            'options'  => $is_hero ? new stdClass() : (object) vfhls_player_options($atts),
             'captions' => $extras['captions'],
             'chapters' => $extras['chapters'],
         ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ');'

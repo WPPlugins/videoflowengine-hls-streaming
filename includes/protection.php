@@ -29,6 +29,8 @@ function vfhls_fetch_protection() {
         'mode'    => $data['mode'],
         'domains' => isset($data['domains']) && is_array($data['domains']) ? $data['domains'] : array(),
         'encrypt' => !empty($data['encrypt']),
+        'country_mode' => in_array($data['country_mode'] ?? '', array('allow', 'deny'), true) ? $data['country_mode'] : 'off',
+        'countries'    => isset($data['countries']) && is_array($data['countries']) ? $data['countries'] : array(),
     );
 }
 
@@ -36,6 +38,8 @@ function vfhls_store_protection($data) {
     update_option('vfhls_protect_mode', in_array($data['mode'] ?? '', array('log', 'enforce'), true) ? $data['mode'] : 'off');
     update_option('vfhls_protect_domains', implode("\n", isset($data['domains']) && is_array($data['domains']) ? array_map('sanitize_text_field', $data['domains']) : array()));
     update_option('vfhls_protect_encrypt', !empty($data['encrypt']) ? '1' : '0');
+    update_option('vfhls_protect_country_mode', in_array($data['country_mode'] ?? '', array('allow', 'deny'), true) ? $data['country_mode'] : 'off');
+    update_option('vfhls_protect_countries', implode(' ', isset($data['countries']) && is_array($data['countries']) ? array_map('sanitize_text_field', $data['countries']) : array()));
 }
 
 add_action('admin_post_vfhls_save_protection', 'vfhls_handle_save_protection');
@@ -47,6 +51,8 @@ function vfhls_handle_save_protection() {
     $mode = isset($_POST['vfhls_protect_mode']) ? sanitize_key(wp_unslash($_POST['vfhls_protect_mode'])) : 'off';
     $domains = isset($_POST['vfhls_protect_domains']) ? sanitize_textarea_field(wp_unslash($_POST['vfhls_protect_domains'])) : '';
     $encrypt = !empty($_POST['vfhls_protect_encrypt']);
+    $country_mode = isset($_POST['vfhls_country_mode']) ? sanitize_key(wp_unslash($_POST['vfhls_country_mode'])) : 'off';
+    $countries = isset($_POST['vfhls_countries']) ? sanitize_text_field(wp_unslash($_POST['vfhls_countries'])) : '';
 
     // The viewer watermark is a setting of this site only, so it is saved even if the server cannot be reached.
     $wm = isset($_POST['vfhls_watermark']) ? sanitize_key(wp_unslash($_POST['vfhls_watermark'])) : 'off';
@@ -56,7 +62,7 @@ function vfhls_handle_save_protection() {
     $message = 'Could not reach the VideoFlowEngine server. Nothing was changed.';
     $response = wp_remote_post(vfhls_worker_url() . '/api/protection', array(
         'headers' => array('Content-Type' => 'application/json', 'X-API-Key' => vfhls_api_key()),
-        'body'    => wp_json_encode(array('mode' => $mode, 'domains' => $domains, 'encrypt' => $encrypt)),
+        'body'    => wp_json_encode(array('mode' => $mode, 'domains' => $domains, 'encrypt' => $encrypt, 'country_mode' => $country_mode, 'countries' => $countries)),
         'timeout' => 15,
     ));
     if (!is_wp_error($response)) {
@@ -87,6 +93,8 @@ function vfhls_render_protection_section() {
             'mode'    => vfhls_protect_mode(),
             'domains' => array_filter(array_map('trim', explode("\n", (string) get_option('vfhls_protect_domains', '')))),
             'encrypt' => get_option('vfhls_protect_encrypt', '0') === '1',
+            'country_mode' => get_option('vfhls_protect_country_mode', 'off'),
+            'countries'    => array_filter(explode(' ', (string) get_option('vfhls_protect_countries', ''))),
         );
     }
     $site_host = wp_parse_url(home_url(), PHP_URL_HOST);
@@ -131,6 +139,18 @@ function vfhls_render_protection_section() {
                 <td>
                     <textarea name="vfhls_protect_domains" id="vfhls_protect_domains" rows="4" class="large-text code" placeholder="example.com"><?php echo esc_textarea($domains_text); ?></textarea>
                     <p class="description">One per line. <code>example.com</code> also allows <code>www.example.com</code> and its subdomains. Add every site and staging copy that shows your videos.</p>
+                </td>
+            </tr>
+            <tr>
+                <th scope="row"><label for="vfhls_country_mode">Countries</label></th>
+                <td>
+                    <select name="vfhls_country_mode" id="vfhls_country_mode">
+                        <option value="off" <?php selected($state['country_mode'] ?? 'off', 'off'); ?>>Everywhere</option>
+                        <option value="allow" <?php selected($state['country_mode'] ?? 'off', 'allow'); ?>>Only these countries</option>
+                        <option value="deny" <?php selected($state['country_mode'] ?? 'off', 'deny'); ?>>Everywhere except these countries</option>
+                    </select>
+                    <input type="text" name="vfhls_countries" id="vfhls_countries" class="regular-text code" placeholder="US, GB, DE" value="<?php echo esc_attr(implode(', ', (array) ($state['countries'] ?? array()))); ?>" />
+                    <p class="description">Two-letter country codes (<code>US</code>, <code>GB</code>, <code>DE</code>...), separated by commas. The country comes from the viewer's internet address, so someone using a VPN can appear to be elsewhere, and a viewer whose country cannot be told is let through. Works together with Protection above: in the test setting it only records what would be blocked.</p>
                 </td>
             </tr>
             <tr>

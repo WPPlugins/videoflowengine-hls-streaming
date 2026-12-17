@@ -123,6 +123,37 @@
         startPlayback(video, url, onQuality, videoId, hero);
     }
 
+    // A message in place of a player that cannot play (a blocked country or site, or a link that stayed dead).
+    function showBlocked(video, text) {
+        var wrap = video.parentNode;
+        if (!wrap || wrap.querySelector('.vfhls-blocked')) return;
+        video.style.display = 'none';
+        var box = document.createElement('div');
+        box.className = 'vfhls-blocked';
+        box.setAttribute('role', 'alert');
+        box.textContent = text;
+        wrap.insertBefore(box, video);
+    }
+    // Maps the CDN's refusal text (see cdn-worker/src/index.js) to the message shown to the viewer; null for anything else.
+    function blockedText(t) {
+        t = String(t || '');
+        if (t.indexOf('your country') !== -1) return 'This video is not available in your country.';
+        if (t.indexOf('this site') !== -1) return 'This video cannot be played on this site.';
+        return null;
+    }
+    // Asks the address that just failed with a 403 why it refused, so the viewer can be told. hls.js does not hand over
+    // the answer in every version, so read it directly. Resolves to a message, or null when it was not a deliberate refusal.
+    function refusalMessage(d) {
+        var status = (d && d.response && d.response.code) || (d && d.networkDetails && d.networkDetails.status);
+        if (status !== 403) return Promise.resolve(null);
+        var addr = (d && d.url) || (d && d.response && d.response.url) || (d && d.frag && d.frag.url);
+        var inline = d && d.response && (typeof d.response.data === 'string' ? d.response.data : d.response.text);
+        var known = blockedText(inline);
+        if (known) return Promise.resolve(known);
+        if (!addr) return Promise.resolve(null);
+        return fetch(addr, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(blockedText).catch(function () { return null; });
+    }
+
     function startPlayback(video, url, onQuality, videoId, hero) {
         var retriedOnce = false;
 
@@ -139,16 +170,30 @@
                   .then(function (res) { return res && res.url; });
             });
             fresh.then(function (freshUrl) {
-                    if (!freshUrl || freshUrl === url) return;
+                    if (!freshUrl || freshUrl === url) {
+                        // Nothing new to try: say so instead of leaving an empty player.
+                        showBlocked(video, 'This video could not be loaded. Please try again later.');
+                        return;
+                    }
                     // Rebuild playback with the new URL.
                     if (window.Hls && Hls.isSupported()) {
                         var hls2 = new Hls();
                         hls2.loadSource(freshUrl);
                         hls2.attachMedia(video);
+                        // A second failure is not an expired link: tell the viewer instead of leaving an empty player.
+                        hls2.on(Hls.Events.ERROR, function (e2, d2) {
+                            if (!d2 || !d2.fatal) return;
+                            hls2.destroy();
+                            refusalMessage(d2).then(function (blocked) {
+                                showBlocked(video, blocked || 'This video could not be loaded. Please try again later.');
+                            });
+                        });
                     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                         video.src = freshUrl;
                     }
-            }).catch(function () {});
+            }).catch(function () {
+                showBlocked(video, 'This video could not be loaded. Please try again later.');
+            });
         }
 
         if (window.Hls && Hls.isSupported()) {
@@ -174,7 +219,11 @@
                 var isNetwork = d.type === (Hls.ErrorTypes && Hls.ErrorTypes.NETWORK_ERROR);
                 if (!isNetwork) return;
                 hls.destroy();
-                rebuildWithFreshUrl();
+                // A refusal on purpose (country or site rule) will not change with a new link: say so now.
+                refusalMessage(d).then(function (blocked) {
+                    if (blocked) showBlocked(video, blocked);
+                    else rebuildWithFreshUrl();
+                });
             });
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
             video.src = url;
@@ -203,6 +252,10 @@
             video.setAttribute('loop', '');
         } else {
             video.controls = true;
+            var o = (extra && extra.options) || {};
+            if (o.muted) { video.muted = true; video.setAttribute('muted', ''); }
+            if (o.loop) { video.loop = true; video.setAttribute('loop', ''); }
+            if (o.autoplay) { video.autoplay = true; video.setAttribute('autoplay', ''); }
         }
         video.playsInline = true;
         video.setAttribute('playsinline', '');
@@ -407,14 +460,67 @@
         video.addEventListener('ended', function () { if (played >= 5) fire(); });
     }
 
+    // Shortcode start= / end= (seconds): begin at a given time and stop at a given time.
+    function addTrim(video, o) {
+        if (!(o.start > 0) && !(o.end > 0)) return;
+        var started = false;
+        video.addEventListener('loadedmetadata', function () {
+            if (started) return;
+            started = true;
+            if (o.start > 0 && isFinite(video.duration) && o.start < video.duration) video.currentTime = o.start;
+        });
+        // With loop on, the clip repeats between start and end. The browser's own loop only knows the whole file,
+        // so it would never wrap at end, and would wrap to 0:00 instead of start.
+        var looping = !!(o.loop || video.loop);
+        var from = o.start > 0 ? o.start : 0;
+        video.addEventListener('timeupdate', function () {
+            if (o.end > 0 && video.currentTime >= o.end && !video.paused) {
+                if (looping) { video.currentTime = from; return; }
+                video.pause();
+                try { video.dispatchEvent(new Event('ended')); } catch (e) {}
+            } else if (looping && started && from > 0 && video.currentTime < from - 0.5) {
+                video.currentTime = from; // the file looped to the beginning: go back to start
+            }
+        });
+    }
+
+    // Page events for developers. They fire on the player's wrapper and bubble, so one listener on document hears every player:
+    //   vfhls:ready, vfhls:play, vfhls:pause, vfhls:ended, vfhls:timeupdate (about once a second), vfhls:complete (see addCompletion).
+    // detail = { videoId, currentTime, duration }. VFHLS.players[videoId] is the <video> element, for play(), pause() or currentTime.
+    function addEvents(wrap, video, videoId) {
+        function emit(type) {
+            try {
+                wrap.dispatchEvent(new CustomEvent('vfhls:' + type, { bubbles: true, detail: {
+                    videoId: videoId,
+                    currentTime: video.currentTime || 0,
+                    duration: isFinite(video.duration) ? video.duration : 0
+                } }));
+            } catch (e) {}
+        }
+        video.addEventListener('play', function () { emit('play'); });
+        video.addEventListener('pause', function () { emit('pause'); });
+        video.addEventListener('ended', function () { emit('ended'); });
+        var lastSec = -1;
+        video.addEventListener('timeupdate', function () {
+            var sec = Math.floor(video.currentTime || 0);
+            if (sec !== lastSec) { lastSec = sec; emit('timeupdate'); }
+        });
+        window.VFHLS.players[videoId] = video;
+        emit('ready');
+    }
+
     function decorate(wrap, video, videoId, extra) {
         var cfg = data.player || {};
         if (cfg.accent) wrap.style.setProperty('--vfhls-accent', cfg.accent);
         addCaptions(video, extra && extra.captions);
         addLogo(wrap, video, cfg);
         addChapters(wrap, video, extra && extra.chapters);
-        if (cfg.resume) addResume(wrap, video, videoId);
+        var o = (extra && extra.options) || {};
+        addTrim(video, o);
+        // An explicit start= from the shortcode wins over remembering where the viewer stopped.
+        if (cfg.resume && !(o.start > 0)) addResume(wrap, video, videoId);
         addCompletion(wrap, video, videoId);
+        addEvents(wrap, video, videoId);
     }
 
     function renderError(wrap) {
@@ -433,6 +539,7 @@
     }
 
     window.VFHLS = window.VFHLS || {};
+    window.VFHLS.players = window.VFHLS.players || {};
     window.VFHLS.applyWatermark = applyWatermark;
     window.VFHLS.decorate = decorate;
 

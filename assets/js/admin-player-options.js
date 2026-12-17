@@ -24,6 +24,42 @@
     else init();
 })();
 
+// "Who can watch" box on a video's own page, including the password.
+(function () {
+    var box = document.getElementById('vfhls-access-box');
+    var cfg = window.VFHLS_VIDEO_ACCESS;
+    if (!box || !cfg) return;
+    var select = document.getElementById('vfhls-access-select');
+    var row = document.getElementById('vfhls-access-password-row');
+    var input = document.getElementById('vfhls-access-password');
+    var save = document.getElementById('vfhls-access-save');
+    var msg = document.getElementById('vfhls-access-msg');
+    select.addEventListener('change', function () { row.style.display = select.value === 'password' ? '' : 'none'; });
+    save.addEventListener('click', function () {
+        var form = new FormData();
+        form.append('action', 'vfhls_set_access');
+        form.append('nonce', cfg.nonce);
+        form.append('video_id', box.getAttribute('data-video-id'));
+        form.append('access', select.value);
+        if (select.value === 'password') form.append('password', input.value);
+        msg.textContent = 'Saving...';
+        save.disabled = true;
+        fetch(cfg.ajaxUrl, { method: 'POST', body: form })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                if (res && res.success) {
+                    msg.textContent = 'Saved';
+                    if (select.value === 'password') input.placeholder = 'Leave empty to keep the current password';
+                    input.value = '';
+                } else {
+                    msg.textContent = (res && res.data) ? String(res.data) : 'Not saved';
+                }
+            })
+            .catch(function () { msg.textContent = 'Not saved'; })
+            .then(function () { save.disabled = false; });
+    });
+})();
+
 // Copy and delete controls on a video's own page.
 (function () {
     document.querySelectorAll('[data-vfhls-copy]').forEach(function (btn) {

@@ -4,7 +4,7 @@ Tags: video-hosting, video-player, video-analytics, learndash, hls
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.8
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,7 +33,8 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 * Drop into any page, post, or LMS lesson with a shortcode
 * Works with ACF fields and themes — a `<video>` tag pointing to your VideoFlowEngine stream URL is detected and streamed via HLS
 * Built-in analytics: views, watch time, drop-off — right inside WordPress admin
-* No ads, no external branding, no "watch on Vimeo" recommendations
+* A branded player: your logo and accent color on the video, with no VideoFlowEngine branding, included for everyone
+* No ads, no "watch on Vimeo" recommendations
 
 🔥 **Features**
 
@@ -44,7 +45,11 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 * Works in the block editor through the built-in Shortcode block, and in the classic editor
 * Drag & drop upload with real-time encoding progress
 * Built-in analytics dashboard — views, watch time, drop-off, device breakdown
-* Who can watch — limit each video to logged-in users or a WordPress user role
+* Who can watch — limit each video to logged-in users, a WordPress user role, a password, or (with Paid Memberships Pro) a membership level
+* Import from a link: paste a direct link to a video file, or pick one from your Media Library, instead of uploading it from your computer
+* Shortcode options: `autoplay`, `muted`, `loop`, `start` and `end`
+* Show a video on a site that is not WordPress with a copy-and-paste embed code
+* Player events for developers, so a page can react to play, pause and finish
 * Captions and subtitles: add a .vtt file per language and viewers get a CC button
 * Chapters: a clickable list of times and titles under the video
 * Resume playback (optional): returning viewers continue where they stopped
@@ -52,7 +57,7 @@ Upload from the WordPress dashboard. Videos auto-encode to adaptive HLS (360p / 
 * Viewer watermark (optional): show the logged-in viewer's name, email or username as a faint moving label over the video
 * A page for each video: shortcode, captions, chapters and delete on one tab, and that video's own analytics on another
 * Lesson completion: LearnPress lessons are marked complete when a logged-in viewer plays the video to the end, and other LMS or membership plugins can listen for the same moment
-* Optional video protection — play videos through expiring links and list the sites allowed to play them, with encrypted streaming for new videos
+* Optional video protection — play videos through expiring links, list the sites allowed to play them, and allow or block viewers by country, with encrypted streaming for new videos
 * 30 free encoding minutes on every install — no credit card required
 
 🔒 **Choose who can watch each video**
@@ -62,6 +67,7 @@ Offer free preview lessons and keep the rest for paying students. Set "Who can w
 * **Everyone** (the default)
 * **Logged-in users**
 * **A user role** — for example a "Pro Student" role. Tested with the Members plugin; membership plugins that give paying members a WordPress role should work the same way.
+* **Any member, or one membership level** — shown when Paid Memberships Pro is active. Tested with Paid Memberships Pro 3.2.2: a member can watch while their level matches, and loses access as soon as the membership is cancelled or expires.
 
 Visitors without access see a locked message instead of the player. This controls who your site shows the video to; it is not DRM or piracy protection.
 
@@ -138,11 +144,15 @@ Yes. Every install includes 30 free encoding minutes — no credit card required
 
 = Can I limit a video to logged-in users or paying members? =
 
-Yes. On the VideoFlowEngine screen, set "Who can watch" for each video: Everyone, Logged-in users, or a WordPress user role. Roles work with membership plugins that give paying members a role, or you can change a user's role by hand. To create a new role such as "Pro Student", use a free role plugin such as Members. Give students their own role rather than Contributor, Author or Editor, which can also edit content. Visitors without access see a locked message instead of the player. This controls who your site gives the video to. It is not DRM or piracy protection: someone who is allowed to watch can still copy the video. The optional video protection under Settings makes that harder, not impossible.
+Yes. On the VideoFlowEngine screen, set "Who can watch" for each video: Everyone, Logged-in users, or a WordPress user role. Roles work with membership plugins that give paying members a role, or you can change a user's role by hand. With Paid Memberships Pro active you can also choose Any member or a specific level. To create a new role such as "Pro Student", use a free role plugin such as Members. Give students their own role rather than Contributor, Author or Editor, which can also edit content. Visitors without access see a locked message instead of the player. This controls who your site gives the video to. It is not DRM or piracy protection: someone who is allowed to watch can still copy the video. The optional video protection under Settings makes that harder, not impossible.
 
 = How do I add captions or chapters? =
 
 Go to VideoFlowEngine, click Options next to a video, choose a .vtt caption file for each language from your Media Library, and write chapters one per line, such as "2:15 Setting up". Save, and the player shows a CC button and a chapter list.
+
+= Can I show a video on a site that is not WordPress? =
+
+Yes. Open the video's page in VideoFlowEngine and copy the embed code from "Show it on another site", then paste it into the other site's HTML or embed block. To use the code on a WordPress site, add a Custom HTML block (not the Embed block, which only takes a plain link) and paste it there. On a site that has the plugin, the shortcode is simpler. The player is still served by your WordPress site, so keep it running. Only videos set to "Everyone" can play on another site; visitors' logins and passwords do not carry into another site's frame.
 
 = Can my membership or LMS plugin mark a lesson complete when the video ends? =
 
@@ -204,6 +214,26 @@ Yes. If your theme outputs a `<video>` tag with your VideoFlowEngine `.m3u8` URL
 
 Yes. Any page builder or theme that renders WordPress shortcodes displays the VideoFlowEngine player, for example through the Shortcode block or an Elementor shortcode widget.
 
+= Can my page react to the video, for example when it plays or reaches a time? =
+
+Yes. The player sends page events: `vfhls:ready`, `vfhls:play`, `vfhls:pause`, `vfhls:ended`, `vfhls:timeupdate` (about once a second) and `vfhls:complete`. Each carries `event.detail` with `videoId`, `currentTime` and `duration`, and they bubble, so `document.addEventListener('vfhls:play', function (e) { ... })` hears every video on the page. `window.VFHLS.players[videoId]` gives you the video element, to call `play()`, `pause()` or set `currentTime`. Browsers may refuse `play()` from a script until the visitor has interacted with the page.
+
+= Can I add a video from a link instead of uploading it? =
+
+Yes. On the VideoFlowEngine page, use "Or import from a link". Paste a direct link to a video file (.mp4, .mov or .webm) that anyone on the internet can open, or choose a video from your Media Library. VideoFlowEngine downloads it, encodes it, and counts it against your credits like any other video, so you do not have to download and upload it again from your own computer. Page links from YouTube or Vimeo do not work, because they are web pages, not video files. The same limits apply as for uploads (2 GB and 60 minutes). A site that is only reachable on your own computer, such as a local test site, cannot be imported from, because our servers cannot reach it. Only import videos you have the right to use.
+
+= Can I limit my videos to certain countries? =
+
+Yes. In the Video protection section, choose "Only these countries" or "Everywhere except these countries" and list two-letter country codes such as US, GB, DE. It works together with the Protection setting: in the test setting it only records what would be blocked. The country comes from the viewer's internet address, so someone using a VPN can appear to be in another country, and a viewer whose country cannot be told is let through rather than blocked. It keeps casual viewers out; it is not a guarantee.
+
+= Can I protect a video with a password? =
+
+Yes. In VideoFlowEngine, open the "Who can watch" list for a video, choose Password, and enter one. Visitors see a password box instead of the video, and the video address is not sent to the page until they get it right. After a correct password the video opens for that visitor for 7 days on that browser. Five wrong tries in ten minutes pauses further tries from the same visitor. Changing the password asks everyone to enter it again. Administrators and editors can always preview. This keeps casual visitors out; it is not DRM, and someone who knows the password can still copy the video address.
+
+= Can I make a video autoplay, loop, or start at a certain time? =
+
+Yes. Add options to the shortcode: `[vfhls_player id="123" autoplay loop start="1:30" end="5:00"]`. `autoplay` always starts the video muted, because browsers block autoplay with sound. `muted` and `loop` work on their own. `start` and `end` take seconds (`90`) or minutes and seconds (`1:30`); the video begins at `start` and pauses at `end`. A `start` time replaces the "resume where you stopped" prompt for that embed. Viewers can still use the playback speed and picture-in-picture options their own browser adds to the video controls.
+
 = What is the hero attribute? =
 
 Adding `hero` to the shortcode — `[vfhls_player id="123" hero]` — switches the player to a fast-start mode meant for homepage hero sections, course intros, and sales-page videos. It begins at the lowest quality and steps up automatically as bandwidth is confirmed.
@@ -254,6 +284,18 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: import from a link. Paste a direct link to a video file (.mp4, .mov, .webm) or choose one from your Media Library, and it is downloaded and encoded for you. Links to YouTube or Vimeo pages are refused with a clear message.
+* New: video length and minutes are checked before you upload or import. A video over 60 minutes, or longer than the encoding minutes you have left, is stopped with a message instead of failing later. A failed video now shows why, and has a Delete button.
+* New: password-protected videos. Set or change the password on the video's own page under Who can watch.
+* New: shortcode options `autoplay` (starts muted), `muted`, `loop`, `start` and `end`, for example `[vfhls_player id="123" start="1:30" end="5:00" loop]`.
+* New: embed a video on a site that is not WordPress. Copy the embed code from the video's page. Only videos set to Everyone play on another site.
+* New: player events for developers (`vfhls:play`, `vfhls:pause`, `vfhls:ended`, `vfhls:timeupdate`, `vfhls:ready`), also passed to a page that holds the embed with `postMessage`.
+* New: allow or block viewers by country, under Settings, Video protection. Uses the viewer's internet address, so a VPN can appear to be elsewhere. Works with the Test setting.
+* New: when a protected video cannot play for a viewer (country or site not allowed), the player says so instead of showing an empty box.
+* Tested: Paid Memberships Pro levels and "Any member" with cancelled and expired memberships.
+* Changed: a password is set on the video's own page; the video list no longer asks for it.
 
 = 1.1.8 =
 * New: an optional, unchecked box on the connect screen to get product updates and video tips by email.

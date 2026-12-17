@@ -102,6 +102,12 @@ function vfhls_fetch_and_sync_status($video_id) {
     if ($status !== null) {
         update_post_meta($video_id, 'vfhls_status', $status);
     }
+    // Why a video failed (too long, not enough minutes, bad link), shown in the video list.
+    if ($status === 'failed' && !empty($data['fail_reason'])) {
+        update_post_meta($video_id, 'vfhls_fail_reason', sanitize_text_field(substr((string) $data['fail_reason'], 0, 250)));
+    } elseif ($status !== null && $status !== 'failed') {
+        delete_post_meta($video_id, 'vfhls_fail_reason');
+    }
     if (isset($data['progress'])) {
         $p = max(0.0, min(100.0, floatval($data['progress'])));
         update_post_meta($video_id, 'vfhls_progress', $p);

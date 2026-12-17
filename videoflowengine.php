@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /*
 Plugin Name: VideoFlowEngine HLS Streaming
 Description: Upload and stream videos using VideoFlowEngine cloud services for encoding, storage, streaming, and analytics. Uses external infrastructure for video processing and CDN delivery.
-Version: 1.1.8
+Version: 1.2.0
 Author: VideoFlowEngine
 Author URI: https://videoflowengine.com
 License: GPLv2 or later
@@ -14,7 +14,7 @@ Text Domain: video-streaming-hls-player-videoflowengine
 */
 
 define('VFHLS_WORKER_URL', 'https://api.videoflowengine.com');
-define('VFHLS_VERSION', '1.1.8');
+define('VFHLS_VERSION', '1.2.0');
 
 require_once plugin_dir_path(__FILE__) . 'includes/post-type.php';
 require_once plugin_dir_path(__FILE__) . 'includes/access.php';
@@ -26,6 +26,7 @@ require_once plugin_dir_path(__FILE__) . 'includes/upload.php';
 require_once plugin_dir_path(__FILE__) . 'includes/encoder.php';
 require_once plugin_dir_path(__FILE__) . 'includes/api.php';
 require_once plugin_dir_path(__FILE__) . 'includes/shortcode.php';
+require_once plugin_dir_path(__FILE__) . 'includes/embed.php';
 require_once plugin_dir_path(__FILE__) . 'includes/analytics.php';
 require_once plugin_dir_path(__FILE__) . 'includes/settings.php';
 

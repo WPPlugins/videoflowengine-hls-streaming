@@ -187,6 +187,10 @@ add_action('admin_enqueue_scripts', function ($hook) {
     wp_enqueue_script('vfhls-admin-player-options', $base . 'assets/js/admin-player-options.js', array(), VFHLS_VERSION, true);
     if ($hook === 'admin_page_vfhls-video') {
         wp_enqueue_style('vfhls-admin', $base . 'assets/css/admin.css', array(), VFHLS_VERSION);
+        wp_localize_script('vfhls-admin-player-options', 'VFHLS_VIDEO_ACCESS', array(
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'nonce'   => wp_create_nonce('vfhls_upload_nonce'),
+        ));
         wp_enqueue_script('vfhls-admin-video-analytics', $base . 'assets/js/admin-video-analytics.js', array(), VFHLS_VERSION, true);
         wp_localize_script('vfhls-admin-video-analytics', 'VFHLS_VIDEO_ANALYTICS', array(
             'ajaxUrl' => admin_url('admin-ajax.php'),
@@ -262,7 +266,38 @@ function vfhls_video_options_page() {
                     <button type="button" class="button" data-vfhls-copy="<?php echo esc_attr($hls_url); ?>" title="Raw stream address. Anyone with it can watch.">Copy URL</button>
                 <?php endif; ?>
             </p>
+            <p style="margin:0 0 8px;"><strong>Show it on another site</strong> (Wix, Squarespace, any web page)</p>
+            <?php $embed = vfhls_embed_code($id); $is_open = vfhls_get_video_access($id) === 'everyone'; ?>
+            <p style="margin:0 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;">
+                <code style="background:#f6f7f7;border:1px solid #dcdcde;border-radius:4px;padding:6px 10px;font-size:12px;word-break:break-all;flex:1 1 360px;"><?php echo esc_html($embed); ?></code>
+                <button type="button" class="button" data-vfhls-copy="<?php echo esc_attr($embed); ?>">Copy embed code</button>
+            </p>
+            <p class="description" style="margin:0 0 14px;max-width:700px;">
+                <?php if ($is_open) : ?>
+                    Paste it into the other site's HTML or "embed" block. In WordPress, use a <strong>Custom HTML</strong> block (not the Embed block). The player is served by this WordPress site, so keep it running. Options go on the address: <code>&amp;autoplay=1&amp;muted=1&amp;loop=1&amp;start=90&amp;end=300</code>.
+                <?php else : ?>
+                    <strong>Only videos set to "Everyone" can play on another site.</strong> Visitors' logins and passwords do not carry into another site's frame, so this video would show "This video is private" there. Change "Who can watch" to Everyone to use the code, or use the shortcode on this site.
+                <?php endif; ?>
+            </p>
             <p style="margin:0;"><a href="<?php echo esc_url($delete_url); ?>" class="button" style="color:#b32d2e;border-color:#b32d2e;" data-vfhls-confirm="Delete this video and its files? This cannot be undone.">Delete video</a></p>
+        </div>
+        <?php $current_access = vfhls_get_video_access($id); $has_password = get_post_meta($id, 'vfhls_password_hash', true) !== ''; ?>
+        <div id="vfhls-access-box" data-video-id="<?php echo esc_attr($id); ?>" style="max-width:820px;background:#fff;border:1px solid #dcdcde;border-radius:6px;padding:14px 16px;margin:0 0 18px;">
+            <p style="margin:0 0 8px;"><strong>Who can watch</strong></p>
+            <p style="margin:0 0 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                <select id="vfhls-access-select" aria-label="Who can watch">
+                    <?php foreach (vfhls_access_options() as $value => $text) : ?>
+                        <option value="<?php echo esc_attr($value); ?>" <?php selected($current_access, $value); ?>><?php echo esc_html($text); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <button type="button" class="button button-primary" id="vfhls-access-save">Save</button>
+                <span id="vfhls-access-msg" aria-live="polite" style="font-size:13px;color:#50575e;"></span>
+            </p>
+            <p id="vfhls-access-password-row" style="margin:0 0 4px;<?php echo $current_access === 'password' ? '' : 'display:none;'; ?>">
+                <label for="vfhls-access-password"><strong>Password</strong></label><br />
+                <input type="text" id="vfhls-access-password" autocomplete="off" class="regular-text" placeholder="<?php echo $has_password ? 'Leave empty to keep the current password' : 'At least 4 characters'; ?>" />
+            </p>
+            <p class="description" style="margin:0;">Changing the password signs out everyone who had unlocked this video.</p>
         </div>
         <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="max-width:820px;">
             <input type="hidden" name="action" value="vfhls_save_video_options" />

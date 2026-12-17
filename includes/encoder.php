@@ -140,6 +140,79 @@ function vfhls_upload_complete() {
 }
 
 // ==============================
+// Import from a link: the service downloads a direct video link (or a Media Library file) and encodes it,
+// so nothing has to be downloaded and uploaded again from this computer.
+// ==============================
+
+add_action('wp_ajax_vfhls_import_link', 'vfhls_import_link');
+
+/** A message when the link is a video page (YouTube, Vimeo...) rather than a file, otherwise ''. */
+function vfhls_page_link_message($url) {
+    $sites = array(
+        'youtube.com' => 'YouTube', 'youtu.be' => 'YouTube', 'vimeo.com' => 'Vimeo', 'dailymotion.com' => 'Dailymotion',
+        'facebook.com' => 'Facebook', 'fb.watch' => 'Facebook', 'instagram.com' => 'Instagram', 'tiktok.com' => 'TikTok',
+        'twitch.tv' => 'Twitch', 'loom.com' => 'Loom', 'wistia.com' => 'Wistia', 'wi.st' => 'Wistia',
+    );
+    $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
+    $host = preg_replace('/^www\./', '', $host);
+    foreach ($sites as $domain => $name) {
+        if ($host === $domain || substr($host, -strlen('.' . $domain)) === '.' . $domain) {
+            return 'That is a link to a ' . $name . ' page, not to a video file. Page links from ' . $name . ' do not work. Use a direct link to the file (.mp4, .mov or .webm).';
+        }
+    }
+    return '';
+}
+
+function vfhls_import_link() {
+    if (!current_user_can('manage_options')) {
+        wp_send_json_error('Unauthorized');
+    }
+    check_ajax_referer('vfhls_upload_nonce', 'nonce');
+
+    $url = isset($_POST['url']) ? esc_url_raw(trim(wp_unslash($_POST['url'])), array('http', 'https')) : '';
+    if ($url === '') {
+        wp_send_json_error('Paste a link that starts with http:// or https://');
+    }
+
+    $page_message = vfhls_page_link_message($url);
+    if ($page_message !== '') {
+        wp_send_json_error($page_message);
+    }
+
+    $path  = (string) wp_parse_url($url, PHP_URL_PATH);
+    $title = sanitize_text_field(urldecode(basename($path)));
+    $video_id = wp_insert_post(array(
+        'post_title'  => $title !== '' ? $title : 'Imported video',
+        'post_type'   => 'vfhls_video',
+        'post_status' => 'publish',
+    ));
+    if (!$video_id || is_wp_error($video_id)) {
+        wp_send_json_error('Could not create the video.');
+    }
+
+    $response = wp_remote_post(vfhls_worker_url() . '/api/import-url', array(
+        'body'    => wp_json_encode(array('video_id' => $video_id, 'url' => $url)),
+        'headers' => array('Content-Type' => 'application/json', 'X-API-Key' => vfhls_api_key()),
+        'timeout' => 15,
+    ));
+    $data = is_wp_error($response) ? null : json_decode(wp_remote_retrieve_body($response), true);
+
+    if (empty($data['success'])) {
+        wp_delete_post($video_id, true);
+        $message = is_array($data) ? ($data['message'] ?? $data['error'] ?? '') : '';
+        $code = is_wp_error($response) ? 0 : (int) wp_remote_retrieve_response_code($response);
+        wp_send_json_error($message !== '' ? (string) $message : 'Could not start the import' . ($code ? ' (the server answered ' . $code . ')' : '') . '. Please try again.');
+    }
+
+    update_post_meta($video_id, 'vfhls_status', 'queued');
+    update_post_meta($video_id, 'vfhls_progress', 0);
+    if (!get_option('vfhls_first_upload_at')) {
+        update_option('vfhls_first_upload_at', time(), false);
+    }
+    wp_send_json_success(array('video_id' => $video_id, 'title' => get_the_title($video_id)));
+}
+
+// ==============================
 // Plan upgrade (Starter / Pro) — proxies to api-server's signed-token flow
 // ==============================
 

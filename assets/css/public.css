@@ -200,3 +200,19 @@
 .vfhls-wm-host:-webkit-full-screen .vfhls-chapters { display: none; }
 /* Tutor LMS gives the player a fixed-ratio box, so the chapter list would not fit inside it. */
 .tutor-ratio > .vfhls-player-wrap .vfhls-chapters { display: none; }
+
+/* Shown in place of a player that cannot play (blocked country or site, or a link that stayed dead). */
+.vfhls-blocked {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 200px;
+    aspect-ratio: 16 / 9;
+    padding: 16px;
+    box-sizing: border-box;
+    text-align: center;
+    border-radius: 8px;
+    background: #1d2327;
+    color: #f0f0f1;
+    font-size: 15px;
+}

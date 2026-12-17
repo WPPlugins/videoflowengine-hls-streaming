@@ -21,6 +21,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
     if ($hook !== 'toplevel_page_vfhls') return;
     $base = plugin_dir_url(dirname(__FILE__));
     wp_enqueue_style('vfhls-admin', $base . 'assets/css/admin.css', array(), VFHLS_VERSION);
+    wp_enqueue_media(); // for the Media Library button in "Import from a link"
     wp_enqueue_script('vfhls-admin-upload', $base . 'assets/js/admin-upload.js', array(), VFHLS_VERSION, true);
 
     // First-upload timestamp drives the 24h Hero toast delay.
@@ -38,7 +39,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
         'toastDelaySec'           => 24 * 60 * 60, // 24h
         'settingsUrl'             => admin_url('admin.php?page=vfhls-settings'),
         'newPageUrl'              => admin_url('post-new.php?post_type=page'),
-        'accessOptions'           => vfhls_access_options(),
+        'accessOptions'           => vfhls_access_options(false),
     ]);
 });
 
@@ -73,6 +74,13 @@ function vfhls_upload_page() {
                 <button type="button" class="button" id="vfhls-browse-btn">Choose File</button>
                 <input type="file" id="vfhls-file-input" accept="video/*" />
                 <p id="vfhls-file-name" style="display:none;font-weight:600;color:#1d2327;"></p>
+            </div>
+            <div class="vfhls-import" style="margin:14px 0 20px;padding:14px 16px;border:1px solid #dcdcde;border-radius:8px;background:#fff;">
+                <p style="margin:0 0 8px;font-weight:600;">Or import from a link</p>
+                <p style="margin:0 0 10px;font-size:12px;color:#646970;">A direct link to a video file (.mp4, .mov, .webm) that anyone on the internet can open, or a file from your Media Library. Page links from YouTube or Vimeo do not work. Only import videos you have the right to use.</p>
+                <input type="url" id="vfhls-import-url" placeholder="https://example.com/video.mp4" style="width:min(520px,100%);" autocomplete="off">
+                <button type="button" class="button" id="vfhls-import-media">Media Library</button>
+                <button type="button" class="button button-primary" id="vfhls-import-btn">Import &amp; Encode</button>
             </div>
             <div id="vfhls-submit-row" style="display:none;text-align:center;margin-bottom:20px;">
                 <button type="button" class="button button-primary button-hero" id="vfhls-upload-btn">Upload &amp; Encode</button>
@@ -183,6 +191,9 @@ function vfhls_upload_page() {
                                     <span style="color:#155724;">Complete</span>
                                 <?php elseif ($status === 'failed') : ?>
                                     <span style="color:#721c24;">Failed</span>
+                                    <?php $fail_reason = (string) get_post_meta($video->ID, 'vfhls_fail_reason', true); if ($fail_reason !== '') : ?>
+                                        <div style="font-size:12px;color:#50575e;margin-top:4px;max-width:260px;"><?php echo esc_html($fail_reason); ?></div>
+                                    <?php endif; ?>
                                 <?php else : ?>
                                     &mdash;
                                 <?php endif; ?>
@@ -194,14 +205,19 @@ function vfhls_upload_page() {
                                 </div>
                             </td>
                             <td>
+                                <?php $current_access = vfhls_get_video_access($video->ID); ?>
+                                <?php if ($current_access === 'password') : ?>
+                                    <strong>Password</strong>
+                                    <a href="<?php echo esc_url(admin_url('admin.php?page=vfhls-video&id=' . (int) $video->ID)); ?>" style="display:block;font-size:12px;">Change on the video page</a>
+                                <?php else : ?>
                                 <select class="vfhls-access" data-video-id="<?php echo esc_attr($video->ID); ?>" aria-label="Who can watch">
                                     <?php
-                                    $current_access = vfhls_get_video_access($video->ID);
-                                    foreach (vfhls_access_options() as $value => $text) : ?>
+                                    foreach (vfhls_access_options(false) as $value => $text) : ?>
                                         <option value="<?php echo esc_attr($value); ?>" <?php selected($current_access, $value); ?>><?php echo esc_html($text); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                                 <span class="vfhls-access-msg" aria-live="polite" style="display:block;font-size:12px;color:#50575e;"></span>
+                                <?php endif; ?>
                             </td>
                             <td style="color:#1d2327;font-size:13px;min-width:80px;" data-field="minutes">
                                 <?php if ($minutes_used !== null) : ?>
@@ -221,7 +237,11 @@ function vfhls_upload_page() {
                                 ?>
                                     <a href="<?php echo esc_url($retry_url); ?>" class="button vfhls-btn">Retry</a>
                                 <?php endif; ?>
+                                <?php if ($status === 'failed') : ?>
+                                    <button type="button" class="button vfhls-btn vfhls-delete-btn" data-video-id="<?php echo esc_attr($video->ID); ?>" style="color:#b32d2e;border-color:#b32d2e;" title="Remove this failed video">Delete</button>
+                                <?php else : ?>
                                 <a href="<?php echo esc_url(admin_url('admin.php?page=vfhls-video&id=' . (int) $video->ID)); ?>" class="button vfhls-btn" title="Captions, chapters, copy and delete">Manage</a>
+                                <?php endif; ?>
                                 </div>
                             </td>
                         </tr>

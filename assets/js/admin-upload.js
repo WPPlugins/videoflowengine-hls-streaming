@@ -68,11 +68,70 @@
             browseBtn.textContent = 'Change File';
             fileError.style.display = 'none';
             uploadStatus.style.display = 'none';
+
+            // Length and balance: refuse a too-long video, or one longer than the minutes left, before uploading it.
+            var seq = ++lengthCheckSeq;
+            var blobUrl = URL.createObjectURL(file);
+            Promise.all([probeDuration(blobUrl), fetchBalance()]).then(function (r) {
+                URL.revokeObjectURL(blobUrl);
+                if (seq !== lengthCheckSeq) return; // a newer file was chosen meanwhile
+                var problem = lengthProblem(r[0], r[1]);
+                if (problem) {
+                    fileError.style.display = 'block';
+                    fileErrorText.textContent = problem;
+                    submitRow.style.display = 'none';
+                }
+            });
         }
+        var lengthCheckSeq = 0;
 
         // Flat limits for credits model — no per-plan variance
         var MAX_FILE_SIZE_MB = 2048;  // 2 GB
-        var MAX_DURATION_MIN = 60;    // enforced server-side; shown as info to user
+        var MAX_DURATION_MIN = 60;    // checked here before anything is sent, and again by the server once the real length is known
+
+        // Reads a video's length the way the browser would play it (a file or a link). Resolves to seconds, or null when
+        // the browser cannot tell, in which case the server decides.
+        function probeDuration(src) {
+            return new Promise(function (resolve) {
+                var v = document.createElement('video');
+                var done = false;
+                var t = setTimeout(function () { finish(null); }, 10000);
+                function finish(d) { if (done) return; done = true; clearTimeout(t); v.removeAttribute('src'); v.load(); resolve(d); }
+                v.preload = 'metadata';
+                v.muted = true;
+                v.onloadedmetadata = function () { finish(isFinite(v.duration) && v.duration > 0 ? v.duration : null); };
+                v.onerror = function () { finish(null); };
+                v.src = src;
+            });
+        }
+        function fmtLength(sec) {
+            var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+            if (m === 60) { h += 1; m = 0; }
+            return h ? h + ' h ' + m + ' min' : m + ' min';
+        }
+        // The encoding minutes this account has left, or null when it cannot be read (the server then decides).
+        function fetchBalance() {
+            var f = new FormData();
+            f.append('action', 'vfhls_get_credits');
+            f.append('nonce', nonce);
+            return fetch(ajaxUrl, { method: 'POST', body: f })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    var n = res && res.success && res.data ? parseInt(res.data.credits_minutes, 10) : NaN;
+                    return isNaN(n) ? null : n;
+                })
+                .catch(function () { return null; });
+        }
+        // Both limits at once: 60 minutes per video, and no more minutes than the account has left. '' means fine.
+        function lengthProblem(seconds, balance) {
+            if (!seconds) return '';
+            if (seconds > MAX_DURATION_MIN * 60) return 'This video is ' + fmtLength(seconds) + ' long. The limit is ' + MAX_DURATION_MIN + ' minutes.';
+            var needed = Math.ceil(seconds / 60);
+            if (balance !== null && needed > balance) {
+                return 'This video needs ' + needed + ' encoding minutes and you have ' + balance + ' left. Choose a shorter video, or buy more credits in Settings.';
+            }
+            return '';
+        }
 
         // --- Hero first-upload toast ---
         var heroToast = document.getElementById('vfhls-hero-toast');
@@ -417,6 +476,42 @@
             cell.appendChild(span);
         }
 
+        // A failed video has nothing to manage: its action is Delete (asks first, then removes the row).
+        function deleteVideoRow(btn) {
+            if (!window.confirm('Delete this failed video? This cannot be undone.')) return;
+            var id = btn.getAttribute('data-video-id');
+            btn.disabled = true;
+            btn.textContent = 'Deleting...';
+            fetch(ajaxUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'action=vfhls_delete_video&nonce=' + encodeURIComponent(nonce) + '&video_id=' + encodeURIComponent(id)
+            }).then(function (r) { return r.json(); }).then(function (res) {
+                var row = document.querySelector('tr[data-video-id="' + id + '"]');
+                if (res && res.success && row) row.remove();
+                else { btn.disabled = false; btn.textContent = 'Delete'; }
+            }).catch(function () { btn.disabled = false; btn.textContent = 'Delete'; });
+        }
+        function showDeleteForFailed(row) {
+            var cell = row.querySelector('.vfhls-actions') || row.lastElementChild;
+            if (!cell || cell.querySelector('.vfhls-delete-btn')) return;
+            Array.prototype.forEach.call(cell.querySelectorAll('a.button'), function (a) {
+                if (a.textContent.trim() === 'Manage') a.remove();
+            });
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'button vfhls-btn vfhls-delete-btn';
+            b.setAttribute('data-video-id', row.getAttribute('data-video-id'));
+            b.style.cssText = 'color:#b32d2e;border-color:#b32d2e;';
+            b.title = 'Remove this failed video';
+            b.textContent = 'Delete';
+            cell.appendChild(b);
+        }
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest && e.target.closest('.vfhls-delete-btn');
+            if (btn) deleteVideoRow(btn);
+        });
+
         function startPolling() {
             if (pollRunning) return;
             if (processingIds.length === 0) return;
@@ -471,6 +566,16 @@
                             } else if (data.status === 'failed') {
                                 if (badge) { badge.className = 'vfhls-badge vfhls-badge-failed'; badge.textContent = 'failed'; }
                                 setProgressCellComplete(row, '#721c24', 'Failed');
+                                showDeleteForFailed(row);
+                                if (data.fail_reason) {
+                                    var cell = row.querySelector('.vfhls-progress-cell');
+                                    if (cell) {
+                                        var why = document.createElement('div');
+                                        why.style.cssText = 'font-size:12px;color:#50575e;margin-top:4px;max-width:260px;';
+                                        why.textContent = data.fail_reason;
+                                        cell.appendChild(why);
+                                    }
+                                }
                                 processingIds.splice(processingIds.indexOf(id), 1);
                             }
 
@@ -482,6 +587,61 @@
                 });
             }, 5000);
         }
+
+        // Import from a link or a Media Library file: the service fetches the video itself.
+        (function () {
+            var importBtn = document.getElementById('vfhls-import-btn');
+            var importUrl = document.getElementById('vfhls-import-url');
+            var mediaBtn = document.getElementById('vfhls-import-media');
+            if (!importBtn || !importUrl) return;
+            if (mediaBtn) {
+                if (!(window.wp && wp.media)) {
+                    mediaBtn.style.display = 'none';
+                } else {
+                    var frame = null;
+                    mediaBtn.addEventListener('click', function () {
+                        if (!frame) {
+                            frame = wp.media({ title: 'Choose a video', library: { type: 'video' }, multiple: false, button: { text: 'Use this video' } });
+                            frame.on('select', function () {
+                                var item = frame.state().get('selection').first();
+                                if (item) importUrl.value = item.get('url') || '';
+                            });
+                        }
+                        frame.open();
+                    });
+                }
+            }
+            importBtn.addEventListener('click', async function () {
+                var link = (importUrl.value || '').trim();
+                if (!link) return alert('Paste a video link first.');
+                importBtn.disabled = true;
+                importBtn.textContent = 'Checking the link...';
+                uploadStatus.style.display = 'none';
+                try {
+                    var checked = await Promise.all([probeDuration(link), fetchBalance()]);
+                    var problem = lengthProblem(checked[0], checked[1]);
+                    if (problem) throw new Error(problem);
+                    importBtn.textContent = 'Importing...';
+                    var form = new FormData();
+                    form.append('action', 'vfhls_import_link');
+                    form.append('nonce', nonce);
+                    form.append('url', link);
+                    var res = await fetch(ajaxUrl, { method: 'POST', body: form });
+                    var data = await res.json();
+                    if (!data.success) throw new Error(typeof data.data === 'string' ? data.data : 'Could not start the import.');
+                    var row = addRowToTable(data.data.video_id, data.data.title);
+                    var badge = row.querySelector('[data-field="status"]');
+                    if (badge) badge.textContent = 'processing';
+                    importUrl.value = '';
+                    startPolling();
+                } catch (err) {
+                    uploadStatus.style.display = 'block';
+                    uploadStatus.textContent = 'Error: ' + err.message;
+                }
+                importBtn.disabled = false;
+                importBtn.textContent = 'Import & Encode';
+            });
+        })();
 
         if (uploadBtn) {
             uploadBtn.addEventListener('click', async function () {
@@ -591,9 +751,8 @@
 (function () {
     'use strict';
     var cfg = window.VFHLS_UPLOAD || {};
-    document.addEventListener('change', function (e) {
-        var select = e.target;
-        if (!select || !select.classList || !select.classList.contains('vfhls-access')) return;
+
+    function save(select) {
         var msg = select.parentNode.querySelector('.vfhls-access-msg');
         var form = new FormData();
         form.append('action', 'vfhls_set_access');
@@ -604,8 +763,24 @@
         fetch(cfg.ajaxUrl, { method: 'POST', body: form })
             .then(function (r) { return r.json(); })
             .then(function (res) {
-                if (msg) msg.textContent = res && res.success ? 'Saved' : 'Not saved';
+                if (res && res.success) {
+                    select.setAttribute('data-saved', select.value);
+                    if (msg) msg.textContent = 'Saved';
+                } else {
+                    select.value = select.getAttribute('data-saved') || 'everyone';
+                    if (msg) msg.textContent = (res && res.data) ? String(res.data) : 'Not saved';
+                }
             })
             .catch(function () { if (msg) msg.textContent = 'Not saved'; });
+    }
+
+    document.addEventListener('change', function (e) {
+        var select = e.target;
+        if (!select || !select.classList || !select.classList.contains('vfhls-access')) return;
+        if (!select.hasAttribute('data-saved')) select.setAttribute('data-saved', select.getAttribute('data-initial') || 'everyone');
+        save(select);
+    });
+    document.querySelectorAll('select.vfhls-access').forEach(function (s) {
+        s.setAttribute('data-saved', s.value);
     });
 })();
