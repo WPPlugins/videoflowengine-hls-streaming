@@ -37,45 +37,96 @@ add_action('admin_init', function () {
 });
 
 /**
- * Explicit, consent-gated account provisioning. Triggered by the "Connect"
- * button on the settings page; never runs automatically on activation or save.
+ * Explicit, consent-gated connection. Triggered by the "Connect" button on the settings page; never runs
+ * automatically on activation or save. Connecting opens app.videoflowengine.com, where the owner signs in with an
+ * email address (this creates their VideoFlowEngine account) and confirms; WordPress then collects its key
+ * straight from the service. The key never passes through the browser.
  */
 add_action('admin_post_vfhls_connect', 'vfhls_handle_connect');
+add_action('admin_init', 'vfhls_maybe_finish_connect');
+
+/** True when $url is on the same service domain as the API (api.example.com and app.example.com share example.com). */
+function vfhls_same_service_host($url) {
+    $host = strtolower((string) wp_parse_url($url, PHP_URL_HOST));
+    $api  = strtolower((string) wp_parse_url(vfhls_worker_url(), PHP_URL_HOST));
+    if ($host === '' || $api === '') return false;
+    $root = function ($h) { $p = explode('.', $h); return count($p) > 2 ? implode('.', array_slice($p, -2)) : $h; };
+    return $root($host) === $root($api);
+}
 
 function vfhls_handle_connect() {
     if (!current_user_can('manage_options')) wp_die('Unauthorized', 403);
     check_admin_referer('vfhls_connect');
 
-    $consent_opt_in = !empty($_POST['vfhls_analytics_optin']);
-    $email_opt_in = !empty($_POST['vfhls_email_optin']);
+    // Visitor analytics starts off (switch it on later in Settings); the product-emails choice is made on the sign-up page.
+    $consent_opt_in = false;
+    $email_hint = isset($_POST['vfhls_account_email']) ? sanitize_email(wp_unslash($_POST['vfhls_account_email'])) : ''; // only pre-fills the sign-in page; the service never trusts it
 
-    $payload = [
-        'site_url'          => get_site_url(),
-        'site_name'         => get_bloginfo('name'),
-        'admin_email'       => get_option('admin_email'),
-        'wp_version'        => get_bloginfo('version'),
-        'php_version'       => phpversion(),
-        'plugin_version'    => VFHLS_VERSION,
-        'analytics_consent' => $consent_opt_in ? 1 : 0,
-        'marketing_consent' => $email_opt_in ? 1 : 0,
-    ];
+    // The verifier stays here. Only its hash goes to the service, so a code that leaks in the address bar is useless.
+    $verifier = bin2hex(random_bytes(32));
+    set_transient('vfhls_connect_pending', ['verifier' => $verifier, 'analytics' => $consent_opt_in ? 1 : 0], 15 * MINUTE_IN_SECONDS);
 
-    $response = wp_remote_post(vfhls_worker_url() . '/register', [
-        'body'    => wp_json_encode($payload),
-        'headers' => ['Content-Type' => 'application/json'],
+    $headers = ['Content-Type' => 'application/json'];
+    $existing_key = get_option('vfhls_api_key', '');
+    if (!empty($existing_key)) $headers['X-API-Key'] = $existing_key; // a site that already has a key proves it is the same site
+
+    $response = wp_remote_post(vfhls_worker_url() . '/connect/start', [
+        'body'    => wp_json_encode([
+            'site_url'          => get_site_url(),
+            'site_name'         => get_bloginfo('name'),
+            'wp_version'        => get_bloginfo('version'),
+            'php_version'       => phpversion(),
+            'plugin_version'    => VFHLS_VERSION,
+            'analytics_consent' => $consent_opt_in ? 1 : 0,
+            'email_hint'        => is_email($email_hint) ? $email_hint : '',
+            'challenge'         => hash('sha256', $verifier),
+            'return_url'        => admin_url('admin.php?page=vfhls-settings'),
+        ]),
+        'headers' => $headers,
         'timeout' => 10,
     ]);
 
-    $status = 'connect_failed';
-    if (!is_wp_error($response)) {
-        $data = json_decode(wp_remote_retrieve_body($response), true);
+    $data = is_wp_error($response) ? null : json_decode(wp_remote_retrieve_body($response), true);
+    if (!empty($data['connect_url']) && vfhls_same_service_host($data['connect_url'])) {
+        wp_redirect(esc_url_raw($data['connect_url'])); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- the service's own sign-in page, host checked above
+        exit;
+    }
+
+    delete_transient('vfhls_connect_pending');
+    wp_safe_redirect(add_query_arg('vfhls_status', 'connect_failed', admin_url('admin.php?page=vfhls-settings')));
+    exit;
+}
+
+/** vfhls_ABCD...WXYZ shown as vfhls_••••WXYZ */
+function vfhls_mask_key($key) {
+    $key = (string) $key;
+    return strlen($key) > 10 ? substr($key, 0, 6) . '••••••••' . substr($key, -4) : '••••••••';
+}
+
+/** Back from the sign-in page: exchange the one-time code (plus our secret verifier) for the API key. */
+function vfhls_maybe_finish_connect() {
+    // phpcs:disable WordPress.Security.NonceVerification.Recommended -- the code is single-use and useless without the verifier kept in this site's database
+    if (!isset($_GET['page']) || $_GET['page'] !== 'vfhls-settings' || empty($_GET['vfhls_code'])) return;
+    if (!current_user_can('manage_options')) return;
+    $code = sanitize_text_field(wp_unslash($_GET['vfhls_code']));
+    // phpcs:enable
+
+    $pending = get_transient('vfhls_connect_pending');
+    delete_transient('vfhls_connect_pending');
+    $status = 'connect_expired';
+
+    if (is_array($pending) && !empty($pending['verifier']) && preg_match('/^[a-f0-9]{48}$/', $code)) {
+        $status = 'connect_failed';
+        $response = wp_remote_post(vfhls_worker_url() . '/connect/finish', [
+            'body'    => wp_json_encode(['code' => $code, 'verifier' => $pending['verifier']]),
+            'headers' => ['Content-Type' => 'application/json'],
+            'timeout' => 10,
+        ]);
+        $data = is_wp_error($response) ? null : json_decode(wp_remote_retrieve_body($response), true);
         if (!empty($data['api_key'])) {
             update_option('vfhls_api_key', sanitize_text_field($data['api_key']));
-            update_option('vfhls_analytics_enabled', $consent_opt_in ? '1' : '0');
+            update_option('vfhls_analytics_enabled', !empty($pending['analytics']) ? '1' : '0');
             $status = 'connected';
-        } elseif (!empty($data['recovery'])) {
-            // The site already has an account: the service emails the key to its admin address.
-            $status = 'key_emailed';
         }
     }
 
@@ -122,6 +173,31 @@ function vfhls_send_consent_to_server($value) {
     ]);
 }
 
+/**
+ * The Connect box. Used on Settings and wherever a screen needs a connection first.
+ * $intro: an optional first line saying why the person is seeing it.
+ */
+function vfhls_render_connect_box($intro = '') {
+    ?>
+            <div class="card" style="max-width:640px;padding:20px;margin-bottom:20px;">
+                <h2 style="margin-top:0;">Connect to VideoFlowEngine</h2>
+                <?php if ($intro !== '') : ?><p style="font-size:14px;"><strong><?php echo esc_html($intro); ?></strong></p><?php endif; ?>
+                <p>Free account, <strong>30 encoding minutes</strong> included.</p>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+                    <?php wp_nonce_field('vfhls_connect'); ?>
+                    <input type="hidden" name="action" value="vfhls_connect" />
+                    <p>
+                        <label for="vfhls_account_email"><strong>Your email</strong></label><br>
+                        <input type="email" id="vfhls_account_email" name="vfhls_account_email" class="regular-text" value="<?php echo esc_attr(get_option('admin_email')); ?>" autocomplete="email" />
+                        
+                    </p>
+                    <?php submit_button('Connect to VideoFlowEngine', 'primary', 'submit', false); ?>
+                </form>
+                <p style="font-size:12px;color:#646970;margin:14px 0 0;">By connecting you agree to the <a href="https://videoflowengine.com/terms" target="_blank">Terms</a> and <a href="https://videoflowengine.com/privacy#plugin-sends" target="_blank">Privacy Policy</a>, including the <a href="https://videoflowengine.com/privacy#plugin-sends" target="_blank">site details sent</a> to connect.</p>
+            </div>
+    <?php
+}
+
 function vfhls_settings_page() {
     $api_key = get_option('vfhls_api_key', '');
 
@@ -139,7 +215,7 @@ function vfhls_settings_page() {
 
     $vfhls_status = isset($_GET['vfhls_status']) ? sanitize_key(wp_unslash($_GET['vfhls_status'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     ?>
-    <div class="wrap">
+    <div class="wrap" style="display:flex;flex-direction:column;min-height:calc(100vh - 150px);"><?php // a full-height column, so the notices at the bottom sit at the foot of the page, not mid-screen ?>
         <h1>VideoFlowEngine Settings</h1>
 
         <?php if (isset($_GET['settings-updated'])) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
@@ -147,135 +223,84 @@ function vfhls_settings_page() {
         <?php endif; ?>
         <?php if ($vfhls_status === 'connected') : ?>
             <div class="notice notice-success is-dismissible"><p>Connected to VideoFlowEngine. Your API key is set.</p></div>
-        <?php elseif ($vfhls_status === 'key_emailed') : ?>
-            <div class="notice notice-info is-dismissible"><p>This site already has a VideoFlowEngine account. For security, we emailed its API key to the admin address on file. Paste it into the API Key field below and save. Contact support if the email does not arrive.</p></div>
+        <?php elseif ($vfhls_status === 'connect_expired') : ?>
+            <div class="notice notice-warning is-dismissible"><p>That connection expired. Click Connect to VideoFlowEngine to start again.</p></div>
         <?php elseif ($vfhls_status === 'connect_failed') : ?>
-            <div class="notice notice-error is-dismissible"><p>Could not reach VideoFlowEngine. Try again, or paste an API key manually.</p></div>
+            <div class="notice notice-error is-dismissible"><p>Could not reach VideoFlowEngine. Please try again in a moment.</p></div>
         <?php endif; ?>
 
-        <?php if (empty($api_key)) : ?>
-            <div class="card" style="max-width:640px;padding:20px;margin-bottom:20px;">
-                <h2 style="margin-top:0;">Connect to VideoFlowEngine</h2>
-                <p>This plugin requires an account on api.videoflowengine.com to encode and stream your videos. Click <strong>Connect</strong> below to provision an account. The following information will be sent to api.videoflowengine.com:</p>
-                <ul style="margin:8px 0 16px 18px;list-style:disc;">
-                    <li>Site URL (<code><?php echo esc_html(get_site_url()); ?></code>)</li>
-                    <li>Site name (<code><?php echo esc_html(get_bloginfo('name')); ?></code>)</li>
-                    <li>Admin email (<code><?php echo esc_html(get_option('admin_email')); ?></code>)</li>
-                    <li>WordPress version, PHP version, plugin version</li>
-                </ul>
-                <p style="font-size:12px;color:#646970;">By clicking Connect you agree to the <a href="https://videoflowengine.com/terms" target="_blank">Terms of Service</a> and <a href="https://videoflowengine.com/privacy" target="_blank">Privacy Policy</a>. You can also paste an existing API key manually below.</p>
-                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-                    <?php wp_nonce_field('vfhls_connect'); ?>
-                    <input type="hidden" name="action" value="vfhls_connect" />
-                    <p>
-                        <label>
-                            <input type="checkbox" name="vfhls_analytics_optin" value="1" />
-                            Enable visitor analytics (collect playback events such as views, watch time, and quality when visitors watch videos). You can change this later in Settings.
-                        </label>
-                    </p>
-                    <p>
-                        <label>
-                            <input type="checkbox" name="vfhls_email_optin" value="1" />
-                            Email me product updates and video tips at the admin email above. Optional, and you can unsubscribe at any time. Account and payment emails are sent either way.
-                        </label>
-                    </p>
-                    <?php submit_button('Connect to VideoFlowEngine', 'primary', 'submit', false); ?>
-                </form>
-            </div>
-        <?php endif; ?>
+        <?php if (empty($api_key)) : vfhls_render_connect_box(); else :
+            $tabs = ['account' => 'Account', 'protection' => 'Video protection', 'history' => 'Purchase history'];
+            $tab  = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'account'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+            if (!isset($tabs[$tab])) $tab = 'account';
+        ?>
+        <nav class="nav-tab-wrapper" style="margin-bottom:20px;" aria-label="Settings sections">
+            <?php foreach ($tabs as $slug => $label) : ?>
+                <a class="nav-tab<?php echo $slug === $tab ? ' nav-tab-active' : ''; ?>"
+                   href="<?php echo esc_url(add_query_arg(['page' => 'vfhls-settings', 'tab' => $slug], admin_url('admin.php'))); ?>"
+                   <?php echo $slug === $tab ? 'aria-current="page"' : ''; ?>><?php echo esc_html($label); ?></a>
+            <?php endforeach; ?>
+        </nav>
 
-        <form method="post" action="options.php">
-            <?php settings_fields('vfhls_settings'); ?>
-
-            <table class="form-table">
-                <tr>
-                    <th scope="row"><label for="vfhls_api_key">API Key</label></th>
-                    <td>
-                        <input type="text" name="vfhls_api_key" id="vfhls_api_key"
-                               value="<?php echo esc_attr($api_key); ?>"
-                               class="regular-text" placeholder="vfhls_..." />
-                        <?php if (!empty($api_key)) : ?>
-                            <p class="description">Your API key for VideoFlowEngine.</p>
-                        <?php else : ?>
-                            <p class="description">Connect above or paste an existing API key manually.</p>
-                        <?php endif; ?>
-                    </td>
-                </tr>
-                <?php if (!empty($api_key)) : ?>
-                <tr id="vfhls-analytics-toggle">
-                    <th scope="row">Visitor Analytics</th>
-                    <td>
-                        <label>
-                            <input type="checkbox" name="vfhls_analytics_enabled" value="1" <?php checked(get_option('vfhls_analytics_enabled', '0'), '1'); ?> />
-                            Enable visitor playback analytics
-                        </label>
-                        <p class="description">When enabled, playback events (views, watch time, quality, drop-off) are sent to VideoFlowEngine for analytics. Visitor IP addresses are used for view deduplication only. No tracking occurs when disabled.</p>
-                    </td>
-                </tr>
-                <?php endif; ?>
-            </table>
-
-            <?php submit_button(); ?>
-        </form>
-
-        <?php vfhls_render_protection_section(); ?>
-
-        <?php if (!empty($api_key)) : ?>
-        <hr style="margin:24px 0;" />
-
-        <!-- Credits balance -->
-        <h2 style="margin-bottom:12px;">Encoding Minutes</h2>
-
-        <?php if ($credits_minutes < 1) : ?>
-            <div style="background:#fee2e2;border:1px solid #fca5a5;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#991b1b;max-width:560px;">
-                <strong>No encoding minutes remaining.</strong> Buy credits below to continue uploading videos.
-            </div>
-        <?php elseif ($credits_minutes < 30) : ?>
-            <div style="background:#fff3cd;border:1px solid #fbbf24;border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#92400e;max-width:560px;">
-                <strong>Running low</strong> — <?php echo intval($credits_minutes); ?> encoding minutes remaining. Top up below.
+        <?php if ($tab === 'account') : ?>
+            <form method="post" action="options.php">
+                <?php settings_fields('vfhls_settings'); ?>
+                <table class="form-table">
+                    <tr>
+                        <th scope="row">Account</th>
+                        <td>
+                            <input type="hidden" name="vfhls_api_key" value="<?php echo esc_attr($api_key); ?>" />
+                            <span style="color:#00a32a;font-weight:600;">Connected</span>
+                            <code style="margin-left:8px;"><?php echo esc_html(vfhls_mask_key($api_key)); ?></code>
+                            <p class="description" style="margin-top:6px;">
+                                <a href="https://app.videoflowengine.com/dashboard" target="_blank" rel="noopener">Open your dashboard</a>
+                            </p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Encoding minutes</th>
+                        <td>
+                            <?php if ($credits_minutes < 1) : ?>
+                                <p style="margin:0 0 8px;color:#991b1b;font-weight:600;">No encoding minutes left. Buy more to keep uploading.</p>
+                            <?php elseif ($credits_minutes < 30) : ?>
+                                <p style="margin:0 0 8px;color:#92400e;font-weight:600;">Running low. Top up to keep uploading.</p>
+                            <?php endif; ?>
+                            <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+                                <span>
+                                    <span style="font-size:28px;font-weight:700;color:#1d2327;" id="vfhls-credits-balance"><?php echo intval($credits_minutes); ?></span>
+                                    <span style="color:#646970;">minutes remaining</span>
+                                </span>
+                                <a class="button <?php echo $credits_minutes < 30 ? 'button-primary' : ''; ?>" href="https://app.videoflowengine.com/dashboard#buy" target="_blank" rel="noopener">Buy minutes</a>
+                            </div>
+                            <p class="description">About 1 minute of video uses 1 encoding minute. Minutes never expire. Buying opens your VideoFlowEngine account.</p>
+                        </td>
+                    </tr>
+                    <tr id="vfhls-analytics-toggle">
+                        <th scope="row">Visitor Analytics</th>
+                        <td>
+                            <label>
+                                <input type="checkbox" name="vfhls_analytics_enabled" value="1" <?php checked(get_option('vfhls_analytics_enabled', '0'), '1'); ?> />
+                                Enable visitor playback analytics
+                            </label>
+                            <p class="description">When enabled, playback events (views, watch time, quality, drop-off) are sent to VideoFlowEngine for analytics. Visitor IP addresses are used for view deduplication and abuse prevention only.</p>
+                        </td>
+                    </tr>
+                </table>
+                <?php submit_button(); ?>
+            </form>
+        <?php elseif ($tab === 'protection') : ?>
+            <?php vfhls_render_protection_section(); ?>
+        <?php else : ?>
+            <h2 style="margin-top:0;">Purchase history</h2>
+            <div id="vfhls-purchase-history" style="max-width:560px;">
+                <p style="color:#646970;font-size:13px;">Loading…</p>
             </div>
         <?php endif; ?>
 
-        <div style="background:#f0f6fc;border:1px solid #c3d8ed;border-radius:8px;padding:16px 20px;margin-bottom:20px;max-width:300px;">
-            <div style="font-size:28px;font-weight:700;color:#1d2327;" id="vfhls-credits-balance"><?php echo intval($credits_minutes); ?></div>
-            <div style="font-size:13px;color:#646970;margin-top:2px;">encoding minutes remaining</div>
-            <div style="font-size:12px;color:#646970;margin-top:4px;">~1 minute of video = 1 encoding minute</div>
-        </div>
-
-        <!-- Buy Credits -->
-        <h3 style="margin:0 0 12px;">Buy Credits</h3>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
-            <div class="vfhls-pack-card" data-pack="starter" style="border:1px solid #dcdcde;border-radius:10px;padding:16px 20px;min-width:140px;cursor:pointer;background:#fff;text-align:center;">
-                <div style="font-weight:700;font-size:16px;color:#1d2327;">300 min</div>
-                <div style="font-size:22px;font-weight:700;color:#2271b1;margin:4px 0;">$9</div>
-                <div style="font-size:12px;color:#646970;">Starter</div>
-                <button type="button" class="button button-primary vfhls-buy-btn" data-pack="starter" style="margin-top:10px;width:100%;">Buy</button>
-            </div>
-            <div class="vfhls-pack-card" data-pack="standard" style="border:2px solid #2271b1;border-radius:10px;padding:16px 20px;min-width:140px;cursor:pointer;background:#fff;text-align:center;position:relative;">
-                <div style="position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:#2271b1;color:#fff;font-size:10px;font-weight:700;padding:2px 10px;border-radius:10px;white-space:nowrap;">Most Popular</div>
-                <div style="font-weight:700;font-size:16px;color:#1d2327;">700 min</div>
-                <div style="font-size:22px;font-weight:700;color:#2271b1;margin:4px 0;">$19</div>
-                <div style="font-size:12px;color:#646970;">Standard</div>
-                <button type="button" class="button button-primary vfhls-buy-btn" data-pack="standard" style="margin-top:10px;width:100%;">Buy</button>
-            </div>
-            <div class="vfhls-pack-card" data-pack="large" style="border:1px solid #dcdcde;border-radius:10px;padding:16px 20px;min-width:140px;cursor:pointer;background:#fff;text-align:center;">
-                <div style="font-weight:700;font-size:16px;color:#1d2327;">2,000 min</div>
-                <div style="font-size:22px;font-weight:700;color:#2271b1;margin:4px 0;">$49</div>
-                <div style="font-size:12px;color:#646970;">Large</div>
-                <button type="button" class="button button-primary vfhls-buy-btn" data-pack="large" style="margin-top:10px;width:100%;">Buy</button>
-            </div>
-        </div>
-        <p style="font-size:12px;color:#646970;margin:0 0 24px;">Buy opens a secure Stripe checkout in a new tab. After payment the minutes are added to this site automatically. Credits never expire. Packs stack — balances add up.</p>
-
-        <!-- Purchase history -->
-        <h3 style="margin:0 0 10px;">Purchase History</h3>
-        <div id="vfhls-purchase-history" style="max-width:560px;">
-            <p style="color:#646970;font-size:13px;">Loading…</p>
-        </div>
-
         <?php endif; ?>
 
-        <hr style="margin:24px 0;" />
+        <div style="margin-top:auto;padding-top:24px;">
+        <hr style="margin:0 0 24px;" />
         <div style="background:#f0f6fc;border:1px solid #c3c4c7;border-radius:6px;padding:16px;font-size:13px;color:#1d2327;margin-bottom:16px;">
             <strong>External Service Notice:</strong>
             This plugin connects to an external service at <a href="https://api.videoflowengine.com" target="_blank">api.videoflowengine.com</a>
@@ -291,6 +316,7 @@ function vfhls_settings_page() {
             Watch time and drop-off data are approximations based on periodic player events.
             Due to caching, CDN delivery, or network conditions, analytics may not be 100% accurate but are designed to provide reliable usage insights.
             These analytics are designed to provide practical insights for content performance and user engagement.
+        </div>
         </div>
     </div>
     <?php

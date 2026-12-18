@@ -52,6 +52,11 @@ function vfhls_upload_page() {
             VideoFlowEngine
         </h1>
 
+        <?php if (empty(get_option('vfhls_api_key', ''))) : // not connected yet: nothing below can work, so ask first ?>
+            <?php vfhls_render_connect_box('Connect your site to start uploading videos.'); ?>
+    </div>
+    <?php return; endif; ?>
+
         <?php if (isset($_GET['uploaded'])) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
             <div class="notice notice-success is-dismissible vfhls-auto-dismiss">
                 <p>Video uploaded and encoding started.</p>
@@ -327,6 +332,7 @@ function vfhls_handle_retry_action() {
             'body'    => wp_json_encode([
                 'video_id' => $video_id,
                 'file_key' => $file_key,
+                'title'    => get_the_title($video_id),
             ]),
             'headers' => [
                 'Content-Type' => 'application/json',

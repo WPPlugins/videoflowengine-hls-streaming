@@ -70,6 +70,11 @@ function vfhls_analytics_page() {
             Analytics
         </h1>
 
+        <?php if (empty(get_option('vfhls_api_key', ''))) : ?>
+            <?php vfhls_render_connect_box('Connect your site to see your video analytics.'); ?>
+    </div>
+    <?php return; endif; ?>
+
         <?php if (!$analytics_enabled) : ?>
             <div style="background:#fff8e1;border-left:4px solid #dba617;border-radius:4px;padding:14px 18px;margin:12px 0 20px;display:flex;gap:14px;align-items:flex-start;">
                 <span class="dashicons dashicons-warning" style="color:#dba617;font-size:22px;width:22px;height:22px;flex-shrink:0;margin-top:1px;"></span>

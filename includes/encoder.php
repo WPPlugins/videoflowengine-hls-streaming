@@ -123,6 +123,7 @@ function vfhls_upload_complete() {
             'video_id'    => $video_id,
             'file_key'    => $file_key,
             'file_size_mb' => $file_size_mb,
+            'title'       => $post->post_title,
         ]),
         'headers' => [
             'Content-Type' => 'application/json',
@@ -191,7 +192,7 @@ function vfhls_import_link() {
     }
 
     $response = wp_remote_post(vfhls_worker_url() . '/api/import-url', array(
-        'body'    => wp_json_encode(array('video_id' => $video_id, 'url' => $url)),
+        'body'    => wp_json_encode(array('video_id' => $video_id, 'url' => $url, 'title' => $title !== '' ? $title : 'Imported video')),
         'headers' => array('Content-Type' => 'application/json', 'X-API-Key' => vfhls_api_key()),
         'timeout' => 15,
     ));

@@ -10,16 +10,6 @@
         return fetch(cfg.ajaxUrl, { method: 'POST', body: form }).then(function (r) { return r.json(); });
     }
 
-    function openInNewTab(url) {
-        var a = document.createElement('a');
-        a.href = url;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-    }
-
     function byId(id) { return document.getElementById(id); }
 
     function formatDate(iso) {
@@ -31,8 +21,6 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         if (!cfg.ajaxUrl) return;
-
-        var balanceEl = byId('vfhls-credits-balance');
 
         // ==============================
         // Purchase history
@@ -72,57 +60,5 @@
                 if (historyEl) historyEl.innerHTML = '<p style="color:#646970;font-size:13px;">Could not load purchase history.</p>';
             });
         }
-
-        // ==============================
-        // Buy Credits pack cards
-        // ==============================
-        var pollInterval = null;
-        var pollCount = 0;
-        var lastKnownBalance = parseInt((balanceEl && balanceEl.textContent) || '0', 10) || 0;
-
-        function startPollingCredits() {
-            pollCount = 0;
-            pollInterval = setInterval(function () {
-                pollCount++;
-                if (pollCount > 12) { // 12 × 5s = 60s
-                    clearInterval(pollInterval);
-                    return;
-                }
-                post('vfhls_get_credits', {}).then(function (res) {
-                    if (!res || !res.success || !res.data) return;
-                    var newBalance = parseInt(res.data.credits_minutes || '0', 10);
-                    if (newBalance !== lastKnownBalance) {
-                        lastKnownBalance = newBalance;
-                        if (balanceEl) balanceEl.textContent = newBalance;
-                        clearInterval(pollInterval);
-                    }
-                }).catch(function () {});
-            }, 5000);
-        }
-
-        Array.prototype.forEach.call(document.querySelectorAll('.vfhls-buy-btn'), function (btn) {
-            btn.addEventListener('click', function (e) {
-                e.stopPropagation();
-                var pack = btn.getAttribute('data-pack');
-                if (!pack) return;
-                var origText = btn.textContent;
-                btn.disabled = true;
-                btn.textContent = 'Loading…';
-
-                post('vfhls_buy_credits', { pack: pack }).then(function (res) {
-                    if (res && res.success && res.data && res.data.url) {
-                        openInNewTab(res.data.url);
-                        startPollingCredits();
-                    } else {
-                        alert((res && res.data) || 'Could not start checkout. Please try again.');
-                    }
-                }).catch(function () {
-                    alert('Network error. Please try again.');
-                }).finally(function () {
-                    btn.disabled = false;
-                    btn.textContent = origText;
-                });
-            });
-        });
     });
 })();

@@ -80,7 +80,7 @@ function vfhls_handle_save_protection() {
         }
     }
     set_transient('vfhls_protect_msg_' . get_current_user_id(), $message, 60);
-    wp_safe_redirect(add_query_arg('vfhls_protect', $result, admin_url('admin.php?page=vfhls-settings')) . '#vfhls-protection');
+    wp_safe_redirect(add_query_arg(['vfhls_protect' => $result, 'tab' => 'protection'], admin_url('admin.php?page=vfhls-settings')) . '#vfhls-protection');
     exit;
 }
 
@@ -105,8 +105,7 @@ function vfhls_render_protection_section() {
     $flag = isset($_GET['vfhls_protect']) ? sanitize_key(wp_unslash($_GET['vfhls_protect'])) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     $msg = $flag === 'error' ? get_transient('vfhls_protect_msg_' . get_current_user_id()) : '';
     ?>
-    <hr style="margin:24px 0;" />
-    <h2 id="vfhls-protection" style="margin-bottom:6px;">Video protection</h2>
+    <h2 id="vfhls-protection" style="margin:0 0 6px;">Video protection</h2>
     <p style="max-width:640px;color:#50575e;margin-top:0;">
         Keep your videos from being played on other websites, and make copying them harder. It does not make copying impossible:
         anyone who can watch a video on screen can still record it. Off by default; videos play as they do today until you turn it on.

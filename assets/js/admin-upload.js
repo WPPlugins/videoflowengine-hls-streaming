@@ -30,6 +30,15 @@
         var uploadStatus = document.getElementById('vfhls-upload-status');
         if (!dropzone || !fileInput) return;
 
+        // A site that was disconnected after this page loaded gets a plain instruction instead of a technical message.
+        function friendlyError(msg) {
+            msg = String(msg || '');
+            if (/missing api key|invalid or revoked api key|not connected/i.test(msg)) {
+                return 'This site is not connected to VideoFlowEngine. Open VideoFlowEngine \u2192 Settings and click Connect, then try again.';
+            }
+            return 'Error: ' + msg;
+        }
+
         browseBtn.addEventListener('click', function () { fileInput.click(); });
         dropzone.addEventListener('click', function (e) {
             if (e.target === dropzone || e.target.tagName === 'P' || e.target.classList.contains('dashicons')) {
@@ -128,7 +137,7 @@
             if (seconds > MAX_DURATION_MIN * 60) return 'This video is ' + fmtLength(seconds) + ' long. The limit is ' + MAX_DURATION_MIN + ' minutes.';
             var needed = Math.ceil(seconds / 60);
             if (balance !== null && needed > balance) {
-                return 'This video needs ' + needed + ' encoding minutes and you have ' + balance + ' left. Choose a shorter video, or buy more credits in Settings.';
+                return 'This video needs ' + needed + ' encoding minutes and you have ' + balance + ' left. Choose a shorter video, or buy more minutes in VideoFlowEngine \u2192 Settings.';
             }
             return '';
         }
@@ -636,7 +645,7 @@
                     startPolling();
                 } catch (err) {
                     uploadStatus.style.display = 'block';
-                    uploadStatus.textContent = 'Error: ' + err.message;
+                    uploadStatus.textContent = friendlyError(err.message);
                 }
                 importBtn.disabled = false;
                 importBtn.textContent = 'Import & Encode';
@@ -725,7 +734,7 @@
                     startPolling();
                 } catch (err) {
                     uploadStatus.style.display = 'block';
-                    uploadStatus.textContent = 'Error: ' + err.message;
+                    uploadStatus.textContent = friendlyError(err.message);
                     uploadBtn.disabled = false;
                     uploadBtn.textContent = 'Upload & Encode';
                     dropzone.style.pointerEvents = '';

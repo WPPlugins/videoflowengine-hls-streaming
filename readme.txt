@@ -4,11 +4,11 @@ Tags: video-hosting, video-player, video-analytics, learndash, hls
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Managed video hosting for WordPress: upload, encode to adaptive HLS and stream from a CDN. Pay per minute encoded; playback is free.
+Vimeo alternative for WordPress and Tutor LMS: upload, encode to adaptive HLS and stream from a CDN. Pay per minute encoded; playback is free.
 
 == Description ==
 
@@ -96,13 +96,15 @@ Perfect for: homepage hero sections, course intro lessons, sales-page videos, pr
 
 🎓 **Works with your LMS:**
 
-Add the shortcode to any LMS lesson editor that accepts WordPress shortcodes: **Tutor LMS** (lesson video source set to Shortcode), **LearnDash**, **LifterLMS**, **Sensei LMS**, **LearnPress** and similar plugins.
+Upload and manage your lesson videos from the WordPress dashboard, then add the shortcode to any LMS lesson editor that accepts WordPress shortcodes. In **Tutor LMS**, set the lesson video source to Shortcode and paste your video's shortcode. It also works with **LearnDash**, **LifterLMS**, **Sensei LMS**, **LearnPress** and similar plugins.
 
 Free starter courses with a live demo you can try in your browser: Tutor LMS, LifterLMS, Sensei LMS and LearnPress. See https://videoflowengine.com/course-starter
 
 Step-by-step guides for each LMS are on https://videoflowengine.com
 
 ❓ **Why VideoFlowEngine instead of Vimeo?**
+
+If you host videos on Vimeo today and want a Vimeo alternative that lives inside WordPress, you can host the same videos here without a monthly video plan. Download your files from Vimeo, upload them once, and swap each embed for a shortcode. There is a step-by-step guide at https://videoflowengine.com/migrate-from-vimeo-to-wordpress
 
 * **No per-view charges** — pay once per minute encoded; playback is free and never metered
 * **No ads or platform branding** — your player, your domain, your look
@@ -121,7 +123,7 @@ Step-by-step guides for each LMS are on https://videoflowengine.com
 **How it works:**
 
 1. Install and activate the plugin
-2. Go to VideoFlowEngine → Settings → click **Connect to VideoFlowEngine** (a consent screen shows exactly which data is sent before you confirm)
+2. Go to VideoFlowEngine → Settings → click **Connect to VideoFlowEngine** (the Connect box says which data is sent before you click)
 3. Upload from the VideoFlowEngine menu — drag & drop, then wait a few minutes for HLS encoding
 4. Paste `[vfhls_player id="123"]` into any page, post, or LMS lesson (in the block editor, add a Shortcode block)
 
@@ -129,7 +131,7 @@ Step-by-step guides for each LMS are on https://videoflowengine.com
 
 1. Upload the `videoflowengine-hls-streaming` folder to `/wp-content/plugins/`, or install directly via the WordPress plugin directory
 2. Activate through the **Plugins** screen in WordPress
-3. Go to **VideoFlowEngine → Settings** and click **Connect to VideoFlowEngine** (a consent screen lists exactly which data is sent to the API)
+3. Go to **VideoFlowEngine → Settings** and click **Connect to VideoFlowEngine** (the Connect box says which data is sent before you click)
 4. Upload your first video from the **VideoFlowEngine** menu
 
 == Frequently Asked Questions ==
@@ -140,7 +142,7 @@ You can upload them to the media library, but large video files use your hosting
 
 = Is VideoFlowEngine free? =
 
-Yes. Every install includes 30 free encoding minutes — no credit card required. That covers around 30 minutes of finished video. When you need more, buy a one-time credit pack: Starter (300 min), Standard (700 min), or Large (2,000 min). Credits never expire. Every account gets full HD 1080p encoding, no watermark, and the full analytics suite.
+Yes. Every install includes 30 free encoding minutes — no credit card required. That covers around 30 minutes of finished video. When you need more, buy a one-time credit pack from your VideoFlowEngine account (the Buy minutes link in the plugin's Settings opens it): Starter (300 min), Standard (700 min), or Large (2,000 min). Credits never expire. Every account gets full HD 1080p encoding, no watermark, and the full analytics suite.
 
 = Can I limit a video to logged-in users or paying members? =
 
@@ -196,11 +198,11 @@ Yes, by re-uploading. Download your source files from Vimeo (Settings → Distri
 
 = Do I need an API key? =
 
-Yes. After activation, click **Connect to VideoFlowEngine** in the Settings screen. This provisions a free API key automatically — no separate account registration or credit card needed.
+No. You never copy or paste a key. After activation, click **Connect to VideoFlowEngine** in the Settings screen, sign in, and the plugin receives its key automatically.
 
-= Does this work without creating an account first? =
+= Do I need an account? =
 
-Yes. Clicking "Connect to VideoFlowEngine" in the plugin Settings creates your account and provisions a free API key in one step. You will see exactly what data is sent before confirming.
+Yes, a free one. Clicking Connect opens the VideoFlowEngine sign-in page, where you log in or sign up with an email and password or with Google, and you come straight back to WordPress. No credit card is needed, and every account starts with 30 free encoding minutes. The Connect box says what data is sent before you click, and nothing is sent until you do.
 
 = What video formats are supported for upload? =
 
@@ -251,20 +253,22 @@ Any video you embed with the `hero` attribute. Remove the attribute to go back t
 1. Video analytics dashboard — per-video views, watch time, and drop-off right inside WordPress admin
 2. Drag & drop upload from the WordPress dashboard — files upload directly to cloud storage while the admin screen shows real-time encoding progress
 3. HLS video player embedded inside a LearnDash lesson
-4. Plugin Settings — connect your site, see your credit balance, buy credits, and toggle visitor analytics in one screen
+4. Plugin Settings — three tabs: Account (connection, minutes left, visitor analytics), Video protection, and Purchase history, with a Buy minutes link on the Account tab that opens your account
 5. Hero-mode player — fast-start video for homepage hero sections, no buffer wheel even on mobile
 
 == External Services ==
 
-This plugin connects to VideoFlowEngine API (api.videoflowengine.com) to process, store, and deliver videos. This service is required for the plugin to function. No data is sent until the site admin explicitly clicks "Connect to VideoFlowEngine" and reviews the consent screen.
+This plugin connects to VideoFlowEngine API (api.videoflowengine.com) to process, store, and deliver videos. This service is required for the plugin to function. No data is sent until the site admin explicitly clicks "Connect to VideoFlowEngine" (the note under the button says what is sent).
+
+**An account is needed.** Clicking Connect opens the VideoFlowEngine sign-in page (app.videoflowengine.com) in the same browser tab, where the site admin logs in or signs up with an email and password or with Google (this creates a free VideoFlowEngine account with 30 encoding minutes) and confirms. WordPress then receives its API key directly from the service. Without an account the plugin cannot encode videos. The account also gives a web dashboard at videoflowengine.com.
 
 **API endpoint:** https://api.videoflowengine.com
 
 Data sent may include:
 
 * Video files (uploaded directly to cloud storage via pre-signed URLs)
-* Site URL, site name, admin email (for API key provisioning)
-* Whether you asked for product emails (optional checkbox on the connect screen, off by default)
+* Site URL and site name (to create or find your project), and the email address of the account you sign in with (it becomes your account email)
+* The email address typed in the Connect box (it only pre-fills the sign-in page; the account you sign in with is the one used)
 * WordPress version, PHP version, plugin version
 * API key (for authentication on all subsequent requests)
 * Playback analytics when enabled — view counts, watch time, playback quality, viewer IP for deduplication (opt-in, disabled by default)
@@ -284,6 +288,16 @@ Privacy Policy: https://videoflowengine.com/privacy
 No data leaves your site until the admin explicitly connects via Settings. Visitor analytics are opt-in and disabled by default. The admin can enable or disable analytics at any time from VideoFlowEngine → Settings. Full details: https://videoflowengine.com/privacy.
 
 == Changelog ==
+
+= 1.3.0 =
+* Changed: Settings now has three tabs: Account, Video protection and Purchase history. Buying minutes moved to your VideoFlowEngine account: one Buy minutes link on the Account tab opens it, so there is a single place to pay and manage your plan.
+* Changed: once connected, Settings shows "Connected" with a masked key instead of the key in an editable box. The API key box is gone: your account is how a site connects. To move your project to a new site address, click Connect there and confirm the move.
+* Changed: a much shorter Connect box: one sentence, your email, and a button. Visitor analytics stay off until you switch them on in Settings, and the optional product-emails choice is now on the sign-up page of videoflowengine.com. What the plugin sends is listed at https://videoflowengine.com/privacy#plugin-sends
+* Changed: Connect now opens the VideoFlowEngine sign-in page in the same tab. You log in or sign up with an email and password or with Google (this creates your free VideoFlowEngine account, with 30 encoding minutes) and confirm, and you come straight back to WordPress. The API key is passed from the service to your site directly; you do not copy anything. A free account is now needed to use the plugin.
+* New: a web dashboard for your account at videoflowengine.com: minutes left and buying more, your videos, analytics, and video protection settings. Sign in with the same email.
+* New: the name of each video is sent with the upload so the dashboard can list your videos by name.
+* Changed: a site that moves between http and https, or with and without www, is recognised as the same site when it reconnects.
+* Tip: sites that already have a key keep working with no action.
 
 = 1.2.0 =
 * New: import from a link. Paste a direct link to a video file (.mp4, .mov, .webm) or choose one from your Media Library, and it is downloaded and encoded for you. Links to YouTube or Vimeo pages are refused with a clear message.
